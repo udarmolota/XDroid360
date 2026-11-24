@@ -118,6 +118,7 @@ final class RecipeRunner {
         new File(work, "tmp").mkdirs();
         //noinspection ResultOfMethodCallIgnored
         logs.mkdirs();
+        applyGates();
         for (int i = 0; i < steps.length(); i++) {
             JSONObject step = steps.optJSONObject(i);
             String id = step.optString("id");
@@ -133,6 +134,8 @@ final class RecipeRunner {
                     runStep(step, weight);
                     writeMarker(step);
                 }
+                // An extraction may have brought the file a gate checks (SoD's title update).
+                if ("extract".equals(step.optString("kind"))) applyGates();
             } catch (Recipe.Failure f) {
                 job.failedStep = id;
                 if ("cancelled".equals(f.code) || cancelled.get()) throw new Recipe.Failure("cancelled", "");
@@ -652,6 +655,37 @@ final class RecipeRunner {
         }
     }
 
+    /**
+     * The recipe's "gates": [{ "marker", "path", "sha256": [...] }]. A gate's marker exists only
+     * while its file is there with a listed SHA-256, so steps can take a path by
+     * "when": {"exists": marker} that a mere "exists: file" can't tell apart (SoD's title update:
+     * only a known one is built in, an unknown one leaves the base game). Launchers before 0.1.4
+     * ignore "gates" and never make the marker: those recipes take the base path there.
+     */
+    private void applyGates() throws Recipe.Failure {
+        JSONArray gates = recipe.json.optJSONArray("gates");
+        if (gates == null) return;
+        for (int i = 0; i < gates.length(); i++) {
+            JSONObject gate = gates.optJSONObject(i);
+            if (gate == null) continue;
+            File marker = new File(vars.text(gate.optString("marker")));
+            File file = new File(vars.text(gate.optString("path")));
+            JSONArray hashes = gate.optJSONArray("sha256");
+            try {
+                boolean open = file.isFile() && hashes != null && contains(hashes, sha256(file));
+                if (open) {
+                    touch(marker);
+                } else if (marker.exists()) {
+                    Instance.deleteTree(marker);
+                }
+                android.util.Log.i("XDroid360", "gate " + marker.getName() + ": " + (open ? "open"
+                        : file.isFile() ? "closed (" + file.getName() + " not a listed SHA-256)" : "closed (no " + file.getName() + ")"));
+            } catch (IOException e) {
+                throw new Recipe.Failure(noSpace(e) ? "not_enough_space" : "tool_failed", "gate " + marker + ": " + e);
+            }
+        }
+    }
+
     private boolean applies(JSONObject step) throws Recipe.Failure {
         JSONObject when = step.optJSONObject("when");
         if (when == null) return true;
@@ -725,7 +759,7 @@ final class RecipeRunner {
         return m.contains("ENOSPC") || m.contains("No space left");
     }
 
-    private static String sha256(File f) throws IOException {
+    static String sha256(File f) throws IOException {
         try {
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
             try (FileInputStream in = new FileInputStream(f)) {

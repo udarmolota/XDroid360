@@ -221,6 +221,32 @@ public class BugReportActivity extends AppCompatActivity {
     /** A file in the report: no bigger (a game log stays far below; a runaway one is left out). */
     private static final long MAX_FILE = 4L << 20;
 
+    /**
+     * The game's title update, when its files hold one (title_update/default.xexp): its SHA-256,
+     * and whether the APK's profile lists it in a recipe gate (SoD: only a known update is built in).
+     */
+    private static String titleUpdate(Instance i, Recipe bundled) {
+        File xexp = new File(i.root, "title_update/default.xexp");
+        if (!xexp.isFile()) return "";
+        try {
+            String sha = RecipeRunner.sha256(xexp);
+            String known = "";
+            org.json.JSONArray gates = bundled != null ? bundled.json.optJSONArray("gates") : null;
+            if (gates != null) {
+                boolean listed = false;
+                for (int g = 0; g < gates.length(); g++) {
+                    org.json.JSONObject gate = gates.optJSONObject(g);
+                    org.json.JSONArray hashes = gate != null ? gate.optJSONArray("sha256") : null;
+                    if (hashes != null) for (int h = 0; h < hashes.length(); h++) listed |= hashes.optString(h).equalsIgnoreCase(sha);
+                }
+                known = listed ? " (known)" : " (unknown)";
+            }
+            return "\ntitle update: default.xexp sha256 " + sha + known;
+        } catch (IOException e) {
+            return "\ntitle update: default.xexp unreadable: " + e;
+        }
+    }
+
     private void writeReport(OutputStream out) throws IOException {
         Instance i = selected();
         try (ZipOutputStream zip = new ZipOutputStream(out)) {
@@ -232,6 +258,7 @@ public class BugReportActivity extends AppCompatActivity {
                 String profiles = bundled == null ? ""
                         : "\nprofile " + i.profileVersion() + ", bundled " + bundled.version()
                         + (i.newerProfile(this) != null ? " (UPDATE NOT APPLIED)" : "");
+                profiles += titleUpdate(i, bundled);
                 put(zip, "instance.txt", (i.name + "\n" + i.buildLabel() + profiles + "\ndriver " + i.driver + ", sysmem " + i.sysmem
                         + ", texture LOD " + i.textureLodToUse() + (i.textureLodBias < 0 ? " (default)" : "")
                         + ", display " + i.hudMode + "\n\n"
