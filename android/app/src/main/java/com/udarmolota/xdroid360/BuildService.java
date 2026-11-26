@@ -132,6 +132,7 @@ public class BuildService extends Service {
             job.state = BuildJob.RUNNING;
             job.errorCode = job.errorDetail = job.failedStep = "";
             job.save(this);
+            EventLog.add(this, "build " + job.id + " started: " + recipe.version() + " (" + job.pick + ")");
             Toolchain.unpack(this, recipe);
             runner = new RecipeRunner(this, job, recipe, (overall, step, detail) -> {
                 status.overall = overall;
@@ -147,12 +148,15 @@ public class BuildService extends Service {
             finish(job, recipe);
             job.state = BuildJob.DONE;
             job.save(this);
+            EventLog.add(this, "build " + job.id + " done: " + recipe.version());
             notify(job, getString(R.string.build_done), 1, false);
         } catch (Recipe.Failure f) {
             job.state = "cancelled".equals(f.code) ? BuildJob.CANCELLED : BuildJob.FAILED;
             job.errorCode = f.code;
             job.errorDetail = String.valueOf(f.getMessage());
             android.util.Log.w("XDroid360", "build " + job.id + " " + f.code + " at " + job.failedStep + ": " + f.getMessage());
+            EventLog.add(this, "build " + job.id + " " + ("cancelled".equals(f.code) ? "cancelled"
+                    : "failed: " + f.code + " at " + job.failedStep + ": " + f.getMessage()));
             saveQuietly(job);
             if (!BuildJob.CANCELLED.equals(job.state)) notify(job, BuildErrors.text(this, f.code), 0, false);
         } catch (IOException | RuntimeException e) {
@@ -160,6 +164,7 @@ public class BuildService extends Service {
             job.errorCode = "tool_failed";
             job.errorDetail = e.toString();
             android.util.Log.e("XDroid360", "build " + job.id, e);
+            EventLog.add(this, "build " + job.id + " failed: " + e);
             saveQuietly(job);
             notify(job, BuildErrors.text(this, job.errorCode), 0, false);
         } finally {

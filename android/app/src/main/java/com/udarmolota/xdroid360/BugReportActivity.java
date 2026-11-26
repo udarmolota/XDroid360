@@ -251,6 +251,8 @@ public class BugReportActivity extends AppCompatActivity {
         Instance i = selected();
         try (ZipOutputStream zip = new ZipOutputStream(out)) {
             put(zip, "device.txt", deviceInfo().getBytes(StandardCharsets.UTF_8));
+            // The launcher's own history (EventLog): picks, refusals, builds, deletions.
+            put(zip, "events.txt", EventLog.read(this));
             if (i != null) {
                 // The profile the game was built from beside the APK's, so a report from a game
                 // not updated after installing a new launcher shows it at once.

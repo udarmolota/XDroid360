@@ -110,9 +110,11 @@ public class BuildActivity extends AppCompatActivity {
         new Thread(() -> {
             try {
                 GameSource source = GameSource.detect(this, uri, pick);
+                EventLog.add(this, "pick (" + pick + "): " + source.describe());
                 ui.post(() -> showCard(source));
             } catch (Recipe.Failure f) {
                 android.util.Log.w("XDroid360", "detect " + uri + ": " + f.code + " " + f.getMessage());
+                EventLog.add(this, "pick (" + pick + ") refused: " + f.code + ": " + f.getMessage());
                 ui.post(() -> showRefused(f));
             }
         }, "detect").start();
@@ -265,6 +267,8 @@ public class BuildActivity extends AppCompatActivity {
         new MaterialAlertDialogBuilder(this)
                 .setMessage(R.string.build_delete_confirm)
                 .setPositiveButton(R.string.build_delete, (d, w) -> new Thread(() -> {
+                    EventLog.add(this, "build " + job.id + " deleted (" + job.state
+                            + (job.errorCode.isEmpty() ? "" : ", " + job.errorCode + " at " + job.failedStep) + ")");
                     job.delete(this);
                     ui.post(this::finish);
                 }, "delete build").start())

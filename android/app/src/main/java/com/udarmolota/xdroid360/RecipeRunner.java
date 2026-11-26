@@ -217,8 +217,12 @@ final class RecipeRunner {
                 Xiso.Entry xex = iso.find("default.xex");
                 JSONArray accepted = GameSource.xexHashes(recipe);
                 if (xex == null) throw new Recipe.Failure("unknown_title", "the disc image has no default.xex");
-                if (accepted != null && !contains(accepted, iso.sha256(xex))) {
-                    throw new Recipe.Failure("unsupported_game_version", "default.xex isn't one the profile accepts");
+                if (accepted != null) {
+                    String sha = iso.sha256(xex);
+                    if (!contains(accepted, sha)) {
+                        throw new Recipe.Failure("unsupported_game_version", "default.xex isn't one the profile accepts: sha256 "
+                                + sha + ", " + xex.size + " bytes");
+                    }
                 }
                 iso.extract(new File(to, "game"), (done, total) -> {
                     report(weight * (e.getSize() + (double) done / Math.max(1, total) * e.getSize()) / all,
@@ -461,7 +465,7 @@ final class RecipeRunner {
             String sha = sha256(f);
             boolean ok = false;
             for (String accepted : strings(files.optJSONArray(path))) ok |= accepted.equalsIgnoreCase(sha);
-            if (!ok) throw new Recipe.Failure(defaultCode(step), f.getName() + " has SHA-256 " + sha);
+            if (!ok) throw new Recipe.Failure(defaultCode(step), f.getName() + " has SHA-256 " + sha + ", " + f.length() + " bytes");
         }
     }
 

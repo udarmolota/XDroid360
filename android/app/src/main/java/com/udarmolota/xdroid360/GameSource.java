@@ -49,6 +49,9 @@ final class GameSource {
     long gameBytes;
     /** The supported version of default.xex (by the recipe's inputs), when it could be checked. */
     Boolean supportedVersion;
+    /** The disc image's default.xex when it was read at the pick: its SHA-256 and size; else null and -1. */
+    String xexSha;
+    long xexSize = -1;
     final List<Package> packages = new ArrayList<>();
     /** Inside a zip: its disc image entry (DAO), else null (packages carry their own entries). */
     String zipIso;
@@ -94,9 +97,12 @@ final class GameSource {
             JSONArray accepted = xexHashes(recipe);
             if (accepted != null) {
                 String sha = iso.sha256(xex);
+                xexSha = sha;
+                xexSize = xex.size;
                 boolean ok = false;
                 for (int i = 0; i < accepted.length(); i++) ok |= accepted.optString(i).equalsIgnoreCase(sha);
                 supportedVersion = ok;
+                if (!ok) android.util.Log.w("XDroid360", "default.xex isn't one the profile accepts: sha256 " + sha + ", " + xex.size + " bytes");
             }
         } catch (IOException e) {
             throw new Recipe.Failure("source_unreadable", e.toString());
@@ -227,6 +233,25 @@ final class GameSource {
             }
         }
         throw new Recipe.Failure("unknown_title", "no profile for title " + titleId + " (" + format + ")");
+    }
+
+    /** One line for the event log: what the pick is and whether its version is accepted. */
+    String describe() {
+        StringBuilder s = new StringBuilder();
+        s.append(format).append(zipped ? " in a zip" : "").append(", title ").append(titleId)
+                .append(", profile ").append(recipe != null ? recipe.version() : "none")
+                .append(", ").append(gameBytes >> 20).append(" MB");
+        if (!packages.isEmpty()) {
+            s.append(", packages");
+            for (Package p : packages) s.append(' ').append(p.contentType);
+        }
+        if (xexSha != null) {
+            s.append(", default.xex sha256 ").append(xexSha).append(" (").append(xexSize).append(" bytes) ")
+                    .append(Boolean.TRUE.equals(supportedVersion) ? "accepted" : "NOT accepted");
+        } else if (zipIso != null) {
+            s.append(", default.xex checked when the build inflates the image");
+        }
+        return s.toString();
     }
 
     /** The recipe's accepted default.xex hashes (inputs.xex.sha256), or null. */

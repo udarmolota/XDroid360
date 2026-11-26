@@ -308,6 +308,7 @@ final class InstanceActions {
                 .setMessage(a.getString(R.string.instance_delete_confirm, instance.name))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.instance_delete_go, (d, w) -> {
+                    EventLog.add(a, "game " + instance.id + " deleted (" + instance.name + ", " + instance.buildLabel() + ")");
                     instance.delete(a);
                     after.run();
                 })
