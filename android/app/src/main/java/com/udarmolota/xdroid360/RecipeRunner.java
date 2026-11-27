@@ -693,9 +693,23 @@ final class RecipeRunner {
     private boolean applies(JSONObject step) throws Recipe.Failure {
         JSONObject when = step.optJSONObject("when");
         if (when == null) return true;
-        if (when.has("exists")) return new File(vars.text(when.optString("exists"))).exists();
-        if (when.has("missing")) return !new File(vars.text(when.optString("missing"))).exists();
+        // "exists" / "missing": a path or a list of paths; with both keys, both must hold
+        // (SoD's three builds: version 6, with its title update, version 2).
+        for (String path : paths(when.opt("exists"))) if (!new File(vars.text(path)).exists()) return false;
+        for (String path : paths(when.opt("missing"))) if (new File(vars.text(path)).exists()) return false;
         return true;
+    }
+
+    /** A "when" key's value: one path, a list of them, or none. */
+    private static List<String> paths(Object value) {
+        List<String> out = new ArrayList<>();
+        if (value instanceof JSONArray) {
+            JSONArray a = (JSONArray) value;
+            for (int i = 0; i < a.length(); i++) out.add(a.optString(i));
+        } else if (value instanceof String) {
+            out.add((String) value);
+        }
+        return out;
     }
 
     private File marker(JSONObject step) {

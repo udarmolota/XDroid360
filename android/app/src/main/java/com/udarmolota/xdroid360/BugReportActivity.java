@@ -222,28 +222,46 @@ public class BugReportActivity extends AppCompatActivity {
     private static final long MAX_FILE = 4L << 20;
 
     /**
-     * The game's title update, when its files hold one (title_update/default.xexp): its SHA-256,
-     * and whether the APK's profile lists it in a recipe gate (SoD: only a known update is built in).
+     * The files the APK's profile checks by hash (its recipe "gates", paths under ${GAME}): each
+     * one's SHA-256 and whether the gate lists it (SoD: its title update, its base game's version 2).
+     * Without gates, the title update's hash when the game has one (title_update/default.xexp).
      */
     private static String titleUpdate(Instance i, Recipe bundled) {
-        File xexp = new File(i.root, "title_update/default.xexp");
-        if (!xexp.isFile()) return "";
-        try {
-            String sha = RecipeRunner.sha256(xexp);
-            String known = "";
-            org.json.JSONArray gates = bundled != null ? bundled.json.optJSONArray("gates") : null;
-            if (gates != null) {
-                boolean listed = false;
-                for (int g = 0; g < gates.length(); g++) {
-                    org.json.JSONObject gate = gates.optJSONObject(g);
-                    org.json.JSONArray hashes = gate != null ? gate.optJSONArray("sha256") : null;
-                    if (hashes != null) for (int h = 0; h < hashes.length(); h++) listed |= hashes.optString(h).equalsIgnoreCase(sha);
-                }
-                known = listed ? " (known)" : " (unknown)";
+        org.json.JSONArray gates = bundled != null ? bundled.json.optJSONArray("gates") : null;
+        StringBuilder out = new StringBuilder();
+        if (gates == null || gates.length() == 0) {
+            File xexp = new File(i.root, "title_update/default.xexp");
+            if (xexp.isFile()) out.append("\ntitle update: default.xexp ").append(hashOf(xexp));
+            return out.toString();
+        }
+        for (int g = 0; g < gates.length(); g++) {
+            org.json.JSONObject gate = gates.optJSONObject(g);
+            if (gate == null) continue;
+            String path = gate.optString("path");
+            String marker = new File(gate.optString("marker")).getName();
+            if (!path.startsWith("${GAME}/")) continue;
+            String rel = path.substring("${GAME}/".length());
+            File f = new File(i.root, rel);
+            out.append("\ngate ").append(marker).append(": ").append(rel);
+            if (!f.isFile()) {
+                out.append(" missing");
+                continue;
             }
-            return "\ntitle update: default.xexp sha256 " + sha + known;
+            String hash = hashOf(f);
+            out.append(' ').append(hash);
+            org.json.JSONArray hashes = gate.optJSONArray("sha256");
+            boolean listed = false;
+            if (hashes != null) for (int h = 0; h < hashes.length(); h++) listed |= hash.equals("sha256 " + hashes.optString(h).toLowerCase(Locale.ROOT));
+            out.append(listed ? " (listed)" : " (not listed)");
+        }
+        return out.toString();
+    }
+
+    private static String hashOf(File f) {
+        try {
+            return "sha256 " + RecipeRunner.sha256(f);
         } catch (IOException e) {
-            return "\ntitle update: default.xexp unreadable: " + e;
+            return "unreadable: " + e;
         }
     }
 
