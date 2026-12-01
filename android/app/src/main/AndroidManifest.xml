@@ -64,7 +64,7 @@
         <activity
             android:name=".PadEditorActivity"
             android:screenOrientation="landscape"
-            android:theme="@style/AppTheme"
+            android:theme="@style/PadEditorTheme"
             android:exported="false" />
         <activity
             android:name=".InstanceActivity"

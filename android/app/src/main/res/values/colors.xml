@@ -8,4 +8,6 @@
     <color name="dao_ink">#201A19</color>
     <color name="dao_ink_soft">#5C4F4E</color>
     <color name="dao_surface">#FFF8F7</color>
+    <!-- Behind the pad in its layout editor. -->
+    <color name="pad_editor_background">#280E0E</color>
 </resources>

@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The on-screen gamepad's layout editor, after DwarfDroid's controls editor: a reference
+     background, the pad, a movable toolbar, and an element's settings card that slides in from
+     the side away from the element. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/pad_editor_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/pad_editor_background">
+
+    <!-- A game screenshot to place the buttons against. Editor-only, never shown in the game. -->
+    <ImageView
+        android:id="@+id/pad_editor_bg_iv"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:contentDescription="@string/pad_background" />
+
+    <!-- The pad (VirtualPadView, added in code: it needs the instance). -->
+    <FrameLayout
+        android:id="@+id/pad_editor_pad_fl"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- The toolbar: a compact row of separate buttons floating over the layout, moved by its grip. -->
+    <LinearLayout
+        android:id="@+id/pad_editor_toolbar_ll"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/pad_editor_grip_tv"
+            android:layout_width="36dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="3dp"
+            android:gravity="center"
+            android:background="@drawable/editor_grip_bg"
+            android:contentDescription="@string/pad_move_toolbar"
+            android:text="⠿"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp" />
+
+        <Button
+            android:id="@+id/pad_editor_reset_btn"
+            style="@style/PadEditorToolbarButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/pad_reset" />
+
+        <Button
+            android:id="@+id/pad_editor_bg_set_btn"
+            style="@style/PadEditorToolbarButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/pad_background" />
+
+        <Button
+            android:id="@+id/pad_editor_bg_clear_btn"
+            style="@style/PadEditorToolbarButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/pad_background_clear" />
+
+        <ToggleButton
+            android:id="@+id/pad_editor_grid_tb"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:background="@drawable/editor_toggle_bg"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFFFF"
+            android:textSize="13sp"
+            android:textOn="@string/pad_grid"
+            android:textOff="@string/pad_grid" />
+
+        <Button
+            android:id="@+id/pad_editor_done_btn"
+            style="@style/PadEditorToolbarButton.Primary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/pad_done" />
+    </LinearLayout>
+
+    <!-- The selected element's settings. -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/pad_editor_card_cv"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_margin="16dp"
+        android:visibility="invisible"
+        app:cardCornerRadius="8dp"
+        app:cardElevation="8dp"
+        tools:visibility="visible">
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="true"
+            android:focusable="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_margin="16dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/pad_editor_card_title_tv"
+                    style="@style/DaoCardTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/PadEditorLabel"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/pad_size" />
+
+                    <TextView
+                        android:id="@+id/pad_editor_size_percent_tv"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/pad_editor_size_sb"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@null"
+                    android:min="50"
+                    android:max="200" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/PadEditorLabel"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/pad_transparency" />
+
+                    <TextView
+                        android:id="@+id/pad_editor_transparency_percent_tv"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <SeekBar
+                        android:id="@+id/pad_editor_transparency_sb"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:min="0"
+                        android:max="100" />
+
+                    <Button
+                        android:id="@+id/pad_editor_transparency_all_btn"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="0dp"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:textSize="11sp"
+                        android:text="@string/pad_transparency_all" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+    </com.google.android.material.card.MaterialCardView>
+</FrameLayout>
