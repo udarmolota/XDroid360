@@ -109,10 +109,22 @@ final class RecipeRunner {
             if (!step.optBoolean("keeps_game")) Instance.deleteTree(marker(step));
         }
         // So do the steps marked "rerun" (the shader library: a new launcher may bring a better
-        // translator).
+        // translator), unless the step lists its "outputs": then only when one is missing, or the
+        // tool or the step itself isn't the one that made them (rerunStamp; idea from PittePat's
+        // XDroid360 fork). An update with the same translator then skips it.
         for (int i = 0; i < steps.length(); i++) {
             JSONObject step = steps.optJSONObject(i);
-            if (step.optBoolean("rerun")) Instance.deleteTree(marker(step));
+            if (!step.optBoolean("rerun")) continue;
+            if (rerunCurrent(step)) {
+                try {
+                    writeMarker(step);
+                    android.util.Log.i("XDroid360", "step " + step.optString("id") + ": its tool and outputs are unchanged, not run again");
+                    continue;
+                } catch (IOException e) {
+                    android.util.Log.w("XDroid360", "marker of " + step.optString("id") + ": " + e);
+                }
+            }
+            Instance.deleteTree(marker(step));
         }
         //noinspection ResultOfMethodCallIgnored
         new File(work, "tmp").mkdirs();
@@ -131,8 +143,12 @@ final class RecipeRunner {
                         //noinspection ResultOfMethodCallIgnored
                         new File(vars.text(dir)).mkdirs();
                     }
+                    boolean stamped = step.optBoolean("rerun") && step.has("outputs");
+                    // (A run cut short leaves no stamp: its outputs may be half written.)
+                    if (stamped) Instance.deleteTree(rerunStampFile(step));
                     runStep(step, weight);
                     writeMarker(step);
+                    if (stamped) writeRerunStamp(step);
                 }
                 // An extraction may have brought the file a gate checks (SoD's title update).
                 if ("extract".equals(step.optString("kind"))) applyGates();
@@ -719,6 +735,88 @@ final class RecipeRunner {
 
     private void writeMarker(JSONObject step) throws IOException {
         touch(marker(step));
+    }
+
+    // ---------------------------------------------------------------- "rerun" steps with outputs
+
+    /**
+     * Where a "rerun" step keeps what made its outputs: beside the game's kept markers, so it
+     * outlives the work folder (which a changed profile empties) as the outputs do.
+     */
+    private File rerunStampFile(JSONObject step) {
+        return new File(job.keptMarkers(context), step.optString("id") + ".stamp");
+    }
+
+    /**
+     * The step's tool (its SHA-256), the step as the recipe has it, and what its "rerun_inputs" hold
+     * now: a change to any of them reruns it. An input is a file or a folder (listed whole: each
+     * file's path, size and time), for inputs that grow between builds (Mass Effect's shaders
+     * saved while playing, folded in by "Update game"); a missing one counts as empty.
+     */
+    private String rerunStamp(JSONObject step) throws IOException {
+        String tool = step.optString("tool");
+        File exe = new File(Toolchain.tools(context), "lib" + tool + ".so");
+        if (!tool.matches("[a-z0-9_]+") || !exe.isFile()) throw new IOException("no tool " + tool);
+        StringBuilder s = new StringBuilder(sha256(exe)).append('\n').append(step.toString());
+        JSONArray inputs = step.optJSONArray("rerun_inputs");
+        if (inputs != null) {
+            for (String path : strings(inputs)) {
+                File in;
+                try {
+                    in = new File(vars.text(path));
+                } catch (Recipe.Failure e) {
+                    throw new IOException(e.getMessage());
+                }
+                List<File> files = new ArrayList<>();
+                if (in.isDirectory()) listFiles(in, files);
+                else if (in.isFile()) files.add(in);
+                List<String> lines = new ArrayList<>();
+                for (File f : files) lines.add(f.getPath() + " " + f.length() + " " + f.lastModified());
+                Collections.sort(lines);
+                s.append("\ninput ").append(path);
+                for (String line : lines) s.append('\n').append(line);
+            }
+        }
+        // (Kept as a digest: a folder of saved shaders can list thousands of files.)
+        return sha256(s.toString());
+    }
+
+    private static String sha256(String text) {
+        try {
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            StringBuilder out = new StringBuilder();
+            for (byte x : sha.digest(text.getBytes(StandardCharsets.UTF_8))) out.append(String.format("%02x", x));
+            return out.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Whether a "rerun" step's listed outputs are all there, made by this very tool and step. */
+    private boolean rerunCurrent(JSONObject step) {
+        JSONArray outputs = step.optJSONArray("outputs");
+        if (outputs == null || outputs.length() == 0) return false;
+        try {
+            for (String path : strings(outputs)) {
+                if (!new File(vars.text(path)).isFile()) return false;
+            }
+            File stamp = rerunStampFile(step);
+            if (!stamp.isFile()) return false;
+            String was = new String(Files.readAllBytes(stamp.toPath()), StandardCharsets.UTF_8);
+            return was.equals(rerunStamp(step));
+        } catch (IOException | Recipe.Failure e) {
+            return false;
+        }
+    }
+
+    private void writeRerunStamp(JSONObject step) {
+        try {
+            File stamp = rerunStampFile(step);
+            touch(stamp);
+            Files.write(stamp.toPath(), rerunStamp(step).getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            android.util.Log.w("XDroid360", "stamp of " + step.optString("id") + ": " + e); // it just runs again next time
+        }
     }
 
     private static void touch(File f) throws IOException {
