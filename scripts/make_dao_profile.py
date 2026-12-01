@@ -39,7 +39,7 @@ RECOMP = ROOT / "recomp"
 LLVM = RECOMP / "tools" / "llvm" / "bin"
 NINJA = RECOMP / "tools" / "ninja" / ("ninja.exe" if os.name == "nt" else "ninja")
 DEFAULT_KIT = ROOT.parent / "SD1" / "toolchain" / "out" / "kit"
-VERSION = "dao-12"
+VERSION = "dao-13"
 TITLE_ID = "454108C0"
 # Linked whole into dao-game, or compiled on the phone: not in dao-deps.
 # libdxbc.a: Xenia's DXBC checksum (AMD, no licence grant) is D3D12-only: the Vulkan build never
@@ -330,10 +330,11 @@ def recipe(kit, xex_sha256s, headers, headers_tu):
              "files": {"${GAME}/game/default.xex": xex_sha256s},
              "message": "unsupported_game_version"},
             # The native renderer's shader library from the game's own shaders (libshaderlib.so,
-            # XenosRecomp and DXC: about 11 s on an S25). Again on every "Update game": a new
-            # launcher may translate them better.
+            # XenosRecomp and DXC: about 11 s on an S25). "Update game" runs it again only when
+            # the launcher brings another translator, or the library is gone (its "outputs").
             {"id": "shaders", "kind": "run", "label": "Translating shaders", "weight": 2,
              "tool": "shaderlib", "rerun": True, "creates": ["${GAME}/userdata"],
+             "outputs": ["${GAME}/userdata/nfsmw_shaders.nfsp"],
              "args": ["${GAME}/game/packages/core/data/shaders.erf", "${GAME}/userdata/nfsmw_shaders.nfsp",
                       "-j", "${JOBS}"],
              "progress": "progress ([0-9]+)/([0-9]+)"},
