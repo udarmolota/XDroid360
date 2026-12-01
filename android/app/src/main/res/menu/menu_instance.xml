@@ -5,6 +5,9 @@
         android:id="@+id/instance_update"
         android:title="@string/instance_update" />
     <item
+        android:id="@+id/instance_storage"
+        android:title="@string/instance_storage" />
+    <item
         android:id="@+id/instance_delete"
         android:title="@string/instance_delete" />
 </menu>

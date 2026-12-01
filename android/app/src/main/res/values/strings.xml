@@ -9,6 +9,8 @@
     <string name="instance_settings">Settings</string>
     <string name="instance_export_log">Share the last log</string>
     <string name="instance_update">Update game</string>
+    <string name="instance_storage">Manage storage</string>
+    <string name="instance_storage_none">No file manager can open folders on this phone</string>
     <string name="instance_update_text">Rebuilds \"%1$s\" for this version of the launcher. The game files, saves and settings stay; usually about a minute.</string>
     <string name="instance_update_go">Update</string>
     <string name="instance_update_available">Update available: %1$s</string>

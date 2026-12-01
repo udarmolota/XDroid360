@@ -80,6 +80,17 @@
             android:exported="false" />
 
         <!-- Shares copies of logs (InstanceActivity). -->
+        <!-- The launcher's files (the games' folders) in the system's file manager: "Manage storage". -->
+        <provider
+            android:name=".StorageProvider"
+            android:authorities="${applicationId}.storage"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
