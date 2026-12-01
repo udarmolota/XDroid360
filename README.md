@@ -59,7 +59,7 @@ settings. Until then it runs the old version.
 
 | Game | What to add | State |
 |---|---|---|
-| **Dragon Age: Origins** | the Xbox 360 disc image (`.iso`, or a `.zip` with it): the English/Italian/Spanish edition, disc 1 of the Ultimate Edition, the Russian (*Начало*) or the German edition. Then, from the **Import** tab: your DLC packages and Title Update 6 or 7 | playable; frame rate limit 30, 60 or none. DLC such as Warden's Keep and The Stone Prisoner just need importing; **Awakening** and the later campaigns need Title Update 7 too |
+| **Dragon Age: Origins** | the Xbox 360 disc image (`.iso`, or a `.zip` with it): the English/Italian/Spanish edition, disc 1 of the Ultimate Edition, the Russian (*Начало*), the German or the French edition. Then, from the **Import** tab: your DLC packages and Title Update 6 or 7 | playable; frame rate limit 30, 60 or none. DLC such as Warden's Keep and The Stone Prisoner just need importing; **Awakening** and the later campaigns need Title Update 7 too |
 | **State of Decay** | a `.zip` with the game's `584111E8` folder (the Xbox Live Arcade game as a console stores it). For now **one build of the base game only**: version 6, the package `000D0000/83B728DD…` (the original version 2, `575B340E…`, isn't supported yet). The base game alone is enough; an archive that also has the DLC **Breakdown** and **Lifeline** and Title Update 6 works as it is | playable at 30 or 60 fps. The DLC get installed; playing them hasn't been checked yet |
 | **Mass Effect** | the Xbox 360 disc image (`.iso`, or a `.zip` with it): for now **one edition only**: the English/Spanish disc with `default.xex` version 0.0.0.5 | new in 0.1.3: plays with the native renderer only, at 30 fps for now; the first install is long (see above) |
 
@@ -73,6 +73,7 @@ add the game and tells you if your edition isn't supported yet.
 | *Dragon Age: Origins* (`454108C0`) | English/Italian/Spanish (*Dragon Age - Origins (World) (En,Es,It)*), and disc 1 of the Ultimate Edition | `186A1115` |
 | | Russian (*Dragon Age: Начало*) | `26111665` |
 | | German (*Dragon Age - Origins (Germany)*) | `57EF80D8` |
+| | French (*Dragon Age - Origins (France)*) | `75CBB4A7` |
 | | Title updates: 6 and 7 for the English/Italian/Spanish edition; 7 for the Russian and the German | |
 | *State of Decay* (`584111E8`) | the Xbox Live Arcade game, version 6: base package `83B728DD6B9CC37BDA757BACE34ACCE63D66BC8358`; the DLC Breakdown and Lifeline are installed if present; a title update isn't needed (the code is always built from the base game; only its Russian text is used) | `25FA348E` |
 | *Mass Effect* (`4D5307E8`) | the English/Spanish edition with `default.xex` 0.0.0.5 | `572BA75D` |
@@ -120,7 +121,7 @@ and [ValDroid](https://github.com/udarmolota/ValDroid). A few honest notes:
   are smoother.
 - **Text input** (a character's name) is Latin letters only: the games' fonts have no others.
 - *Dragon Age: Origins*: the text and voices are what your disc has (English, Italian or Spanish;
-  Russian or German on those editions). On the native renderer a white flash can show at the start
+  Russian, German or French on those editions). On the native renderer a white flash can show at the start
   of a conversation, and eyelashes may look white on the English disc.
 
 ## Device compatibility

@@ -8,7 +8,8 @@ What `scripts/make_dao_profile.py` needs from the supported disc, so the game pr
   `454108C0`, media `186A1115`: English, Italian, Spanish), then the Russian disc (media
   `26111665`, "Dragon Age: Начало"), whose `default.xex` translates to the very same code: its
   XenonRecomp output with `config/DAO.toml` is byte for byte the first one's. Then the German
-  disc (media `57EF80D8`, "Dragon Age: Origins (Germany)"), the same again.
+  disc (media `57EF80D8`, "Dragon Age: Origins (Germany)"), the same again, and the French disc
+  (media `75CBB4A7`, "Dragon Age: Origins (France)").
 - `ppc/ppc_config.h`: the image's layout, four addresses and sizes (the same kind of data as
   DAORecomp's `config/DAO.toml`).
 - `ppc/ppc_context.h`: XenonRecomp's `ppc_context.h` template as its output carries it.
