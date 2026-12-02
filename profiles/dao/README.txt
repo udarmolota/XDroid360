@@ -16,7 +16,7 @@ What `scripts/make_dao_profile.py` needs from the supported disc, so the game pr
 - `ppc_tu/`: the same two headers from the translation with Title Update 6 or 7
   (`config/DAO_tu6.toml`, the disc's `default.xex` with the title update's `default.xexp`),
   which the phone makes instead of the disc's when a title update is installed. Title Update 7
-  for the disc above and the ones for the Russian and the German disc translate to
+  for the disc above and the ones for the Russian, the German and the French disc translate to
   byte-identical code.
 
 The runtime is compiled against the two headers, and the phone checks that its own translation

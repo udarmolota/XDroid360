@@ -74,7 +74,7 @@ add the game and tells you if your edition isn't supported yet.
 | | Russian (*Dragon Age: Начало*) | `26111665` |
 | | German (*Dragon Age - Origins (Germany)*) | `57EF80D8` |
 | | French (*Dragon Age - Origins (France)*) | `75CBB4A7` |
-| | Title updates: 6 and 7 for the English/Italian/Spanish edition; 7 for the Russian and the German | |
+| | Title updates: 6 and 7 for the English/Italian/Spanish edition; 7 for the Russian, the German and the French | |
 | *State of Decay* (`584111E8`) | the Xbox Live Arcade game, version 6: base package `83B728DD6B9CC37BDA757BACE34ACCE63D66BC8358`; the DLC Breakdown and Lifeline are installed if present; a title update isn't needed (the code is always built from the base game; only its Russian text is used) | `25FA348E` |
 | *Mass Effect* (`4D5307E8`) | the English/Spanish edition with `default.xex` 0.0.0.5 | `572BA75D` |
 
