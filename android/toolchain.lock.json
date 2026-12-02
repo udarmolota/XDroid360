@@ -3,16 +3,16 @@
   "assets": [
     {
       "repo": "udarmolota/SoDRecomp",
-      "tag": "profile-sod-16",
-      "asset": "xdroid360-profile-sod-16.zip",
-      "sha256": "439752e4aaa9d1e8025c3be375b26f047e3f155679a7ea662bac77a31707c124",
+      "tag": "profile-sod-17",
+      "asset": "xdroid360-profile-sod-17.zip",
+      "sha256": "0fb5000202250c851bf71f701cb32da5bde70bb877730ad373be5163cb78dde0",
       "as": "games/sod.zip"
     },
     {
       "repo": "udarmolota/ME1Recomp",
-      "tag": "profile-me1-7",
-      "asset": "xdroid360-profile-me1-7.zip",
-      "sha256": "11af4a8f7de7cbef857dae219c564f8b072aa8d9ad89fdefd575947aac6f5c3c",
+      "tag": "profile-me1-9",
+      "asset": "xdroid360-profile-me1-9.zip",
+      "sha256": "92933d3beda38b7cbee62055d8f8627687b73daea72a18e088439a82255eebe9",
       "as": "games/me1.zip"
     }
   ]
