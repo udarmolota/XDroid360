@@ -32,6 +32,8 @@ final class BuildJob {
     String errorDetail = "";
     String failedStep = "";
     JSONObject stamp = new JSONObject(); // the recipe's {format, game, version, kit, tools} when it started
+    /** The games folder picked for it (one of Instance.gameRoots), "" for the phone's. */
+    String gamesRoot = "";
 
     private BuildJob(String id) {
         this.id = id;
@@ -52,7 +54,9 @@ final class BuildJob {
     File work(Context context) { return new File(internal(context), "build"); }
     /** Markers of finished steps whose output survives a rebuild (the extracted game files). */
     File keptMarkers(Context context) { return new File(internal(context), "done"); }
-    File gameRoot(Context context) { return new File(Instance.instancesRoot(context), id); }
+    File gameRoot(Context context) {
+        return gamesRoot.isEmpty() ? Instance.gameFolder(context, id) : new File(gamesRoot, id);
+    }
     private static File file(Context context, String id) { return new File(internal(context, id), "build.json"); }
 
     void save(Context context) throws IOException {
@@ -68,6 +72,7 @@ final class BuildJob {
             o.put("error_detail", errorDetail);
             o.put("failed_step", failedStep);
             o.put("stamp", stamp);
+            o.put("games_root", gamesRoot);
         } catch (JSONException e) {
             throw new IOException(e);
         }
@@ -96,6 +101,7 @@ final class BuildJob {
             j.failedStep = o.optString("failed_step");
             JSONObject s = o.optJSONObject("stamp");
             if (s != null) j.stamp = s;
+            j.gamesRoot = o.optString("games_root");
             return j;
         } catch (IOException | JSONException e) {
             android.util.Log.w("XDroid360", "build.json of " + id + ": " + e);

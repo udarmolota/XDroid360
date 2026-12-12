@@ -11,6 +11,8 @@ import android.os.Looper;
 import android.os.StatFs;
 import android.text.format.Formatter;
 import android.view.View;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -41,7 +43,10 @@ public class BuildActivity extends AppCompatActivity {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextView title, details, step, message;
-    private View nameLayout;
+    private View nameLayout, storageTitle;
+    private RadioGroup storage;
+    /** The games folder picked for the new game (one of Instance.gameRoots). */
+    private File gamesRoot;
     private TextInputEditText name;
     private LinearProgressIndicator progress;
     private MaterialButton primary, secondary, log;
@@ -69,6 +74,8 @@ public class BuildActivity extends AppCompatActivity {
         step = findViewById(R.id.step);
         message = findViewById(R.id.message);
         nameLayout = findViewById(R.id.name_layout);
+        storageTitle = findViewById(R.id.storage_title);
+        storage = findViewById(R.id.storage);
         name = findViewById(R.id.name);
         progress = findViewById(R.id.progress);
         primary = findViewById(R.id.primary);
@@ -134,10 +141,17 @@ public class BuildActivity extends AppCompatActivity {
         // A zipped game is inflated next to its files first (the disc image, or a package at a time).
         long gameNeed = Math.max(recipe.spaceMb("game_mb") * MB, source.gameBytes) + source.scratchBytes;
         long internalNeed = (recipe.spaceMb("work_mb") + recipe.spaceMb("install_mb") + TOOLCHAIN_MB) * MB;
-        long gameFree = free(Instance.instancesRoot(this)), internalFree = free(getFilesDir());
-        details.setText(getString(R.string.build_details, source.titleId,
-                Formatter.formatShortFileSize(this, gameNeed), Formatter.formatShortFileSize(this, gameFree),
-                Formatter.formatShortFileSize(this, internalNeed), Formatter.formatShortFileSize(this, internalFree)));
+        long internalFree = free(getFilesDir());
+        // The phone's storage, unless only an SD card has room for the game.
+        java.util.List<File> roots = Instance.gameRoots(this);
+        gamesRoot = roots.get(0);
+        for (File r : roots) {
+            if (free(r) >= gameNeed) {
+                gamesRoot = r;
+                break;
+            }
+        }
+        showDetails(source, gameNeed, internalNeed, internalFree);
         if (Boolean.FALSE.equals(source.supportedVersion)) {
             setMessage(BuildErrors.text(this, "unsupported_game_version"));
             button(primary, R.string.build_close, v -> finish());
@@ -150,16 +164,51 @@ public class BuildActivity extends AppCompatActivity {
             button(primary, R.string.build_close, v -> finish());
             return;
         }
-        if (gameFree < gameNeed || internalFree < internalNeed) {
+        if (internalFree < internalNeed || roots.stream().noneMatch(r -> free(r) >= gameNeed)) {
             setMessage(BuildErrors.text(this, "not_enough_space"));
             button(primary, R.string.build_close, v -> finish());
             return;
         }
+        showStorage(roots, source, gameNeed, internalNeed, internalFree);
         nameLayout.setVisibility(View.VISIBLE);
         name.setText(Instance.uniqueName(Instance.list(this), recipe.title()));
         step.setText(R.string.build_time);
         button(primary, R.string.build_start, v -> start(source));
         button(secondary, R.string.build_close, v -> finish());
+    }
+
+    private void showDetails(GameSource source, long gameNeed, long internalNeed, long internalFree) {
+        details.setText(getString(R.string.build_details, source.titleId,
+                Formatter.formatShortFileSize(this, gameNeed), Formatter.formatShortFileSize(this, free(gamesRoot)),
+                Formatter.formatShortFileSize(this, internalNeed), Formatter.formatShortFileSize(this, internalFree)));
+    }
+
+    /**
+     * With an SD card in, where the game's files go: the phone's storage or the card (each with its
+     * free space; one without room for the game can't be picked). The compiled game stays on the
+     * phone's own storage either way.
+     */
+    private void showStorage(java.util.List<File> roots, GameSource source, long gameNeed, long internalNeed,
+            long internalFree) {
+        storage.removeAllViews();
+        if (roots.size() < 2) return;
+        for (int i = 0; i < roots.size(); i++) {
+            File r = roots.get(i);
+            RadioButton b = new RadioButton(this);
+            b.setId(View.generateViewId());
+            String where = getString(Instance.onSdCard(this, r) ? R.string.build_storage_sd : R.string.build_storage_phone);
+            b.setText(getString(R.string.build_storage_option, where, Formatter.formatShortFileSize(this, free(r))));
+            b.setEnabled(free(r) >= gameNeed);
+            b.setChecked(r.equals(gamesRoot));
+            b.setOnCheckedChangeListener((v, on) -> {
+                if (!on) return;
+                gamesRoot = r;
+                showDetails(source, gameNeed, internalNeed, internalFree);
+            });
+            storage.addView(b);
+        }
+        storageTitle.setVisibility(View.VISIBLE);
+        storage.setVisibility(View.VISIBLE);
     }
 
     private void start(GameSource source) {
@@ -178,6 +227,7 @@ public class BuildActivity extends AppCompatActivity {
                 n.isEmpty() ? source.recipe.title() : n);
         job.titleId = source.titleId;
         job.stamp = source.recipe.stamp();
+        if (gamesRoot != null && !gamesRoot.equals(Instance.instancesRoot(this))) job.gamesRoot = gamesRoot.getAbsolutePath();
         try {
             job.save(this);
         } catch (IOException e) {
@@ -190,6 +240,7 @@ public class BuildActivity extends AppCompatActivity {
         }
         jobId = job.id;
         nameLayout.setVisibility(View.GONE);
+        hide(storageTitle, storage);
         BuildService.start(this, job.id);
         showJob();
     }

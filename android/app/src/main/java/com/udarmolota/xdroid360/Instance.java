@@ -41,6 +41,11 @@ final class Instance {
     /** Texture detail (dao_texture_lod_bias: 0 full, 1 low, 2 ultra low) picked, -1 for the default. */
     int textureLodBias = -1;
 
+    /** Whether the game has achievements the launcher shows (Dragon Age: Origins; PittePat's PR #23). */
+    boolean hasAchievements() {
+        return DAO_TITLE_ID.equals(titleId());
+    }
+
     /**
      * The texture detail to start with: the one picked, else the renderer's default. Xenia starts
      * at ultra low (a phone's memory and bandwidth, not the console's); the native renderer, which
@@ -378,6 +383,39 @@ final class Instance {
         return new File(daoRoot(context), "instances");
     }
 
+    /**
+     * Every place games can live: the phone's shared storage first (instancesRoot), then each
+     * mounted SD card's folder for this app (Android/data/<package>/files/dao/instances on it,
+     * which needs no permission). A game's files go to one of them; its compiled library always
+     * stays in internal storage (libraryFor), since Android runs no code from an SD card.
+     */
+    static List<File> gameRoots(Context context) {
+        List<File> out = new ArrayList<>();
+        out.add(instancesRoot(context));
+        File[] dirs = context.getExternalFilesDirs(null);
+        for (int i = 1; dirs != null && i < dirs.length; i++) {
+            File d = dirs[i];
+            if (d != null && android.os.Environment.MEDIA_MOUNTED.equals(android.os.Environment.getExternalStorageState(d))) {
+                out.add(new File(new File(d, "dao"), "instances"));
+            }
+        }
+        return out;
+    }
+
+    /** Whether a games folder is on an SD card (not the phone's own storage). */
+    static boolean onSdCard(Context context, File root) {
+        return !root.getAbsolutePath().startsWith(daoRoot(context).getAbsolutePath());
+    }
+
+    /** An instance's game folder, on whichever storage it is (the phone's when it isn't found). */
+    static File gameFolder(Context context, String id) {
+        for (File root : gameRoots(context)) {
+            File f = new File(root, id);
+            if (f.isDirectory()) return f;
+        }
+        return new File(instancesRoot(context), id);
+    }
+
     static File libraryFor(Context context, String id) {
         return new File(new File(new File(context.getFilesDir(), "instances"), id), "libgame.so");
     }
@@ -395,7 +433,7 @@ final class Instance {
             i.manifest = new JSONObject();
             i.driver = DRIVER_CUSTOM; // the dev build's driver/ folder, as before the launcher
         } else {
-            i = new Instance(id, new File(instancesRoot(context), id), libraryFor(context, id));
+            i = new Instance(id, gameFolder(context, id), libraryFor(context, id));
             i.name = "Dragon Age: Origins";
             i.manifest = new JSONObject();
         }
@@ -408,15 +446,19 @@ final class Instance {
         if (apkHasGameLibrary(context) && new File(new File(daoRoot(context), "game"), "default.xex").isFile()) {
             out.add(open(context, DEV_ID));
         }
-        File[] dirs = instancesRoot(context).listFiles();
-        if (dirs != null) {
-            java.util.Arrays.sort(dirs);
-            for (File d : dirs) {
-                // An instance is complete once its instance.json and library are in place.
-                if (d.isDirectory() && new File(d, "instance.json").isFile()
-                        && libraryFor(context, d.getName()).isFile()) {
-                    out.add(open(context, d.getName()));
-                }
+        // On the phone and on SD cards (a game on a card that's out isn't listed until it's back).
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        List<File> found = new ArrayList<>();
+        for (File root : gameRoots(context)) {
+            File[] dirs = root.listFiles();
+            if (dirs != null) found.addAll(java.util.Arrays.asList(dirs));
+        }
+        found.sort((a, b) -> a.getName().compareTo(b.getName()));
+        for (File d : found) {
+            // An instance is complete once its instance.json and library are in place.
+            if (d.isDirectory() && new File(d, "instance.json").isFile()
+                    && libraryFor(context, d.getName()).isFile() && seen.add(d.getName())) {
+                out.add(open(context, d.getName()));
             }
         }
         return out;
@@ -424,7 +466,7 @@ final class Instance {
 
     /** The instance a build on the phone made (BuildJob id), with the recipe's stamp as its manifest. */
     static Instance built(Context context, String id, String titleId, String title, JSONObject stamp) {
-        Instance i = new Instance(id, new File(instancesRoot(context), id), libraryFor(context, id));
+        Instance i = new Instance(id, gameFolder(context, id), libraryFor(context, id));
         i.manifest = new JSONObject();
         try {
             i.manifest.put("format", 2);

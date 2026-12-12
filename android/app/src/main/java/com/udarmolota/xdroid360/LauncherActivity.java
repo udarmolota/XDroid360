@@ -184,6 +184,31 @@ public class LauncherActivity extends AppCompatActivity {
                 }
             }
         });
+        if (savedInstanceState == null) launchFromIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        launchFromIntent(intent);
+    }
+
+    /**
+     * A shortcut's or a frontend's "start this game" (InstanceShortcuts.ACTION_LAUNCH): Play for
+     * it, with the usual offer to update first. Handled once: the intent is cleared after.
+     */
+    private void launchFromIntent(Intent intent) {
+        if (intent == null || !InstanceShortcuts.ACTION_LAUNCH.equals(intent.getAction())) return;
+        String game = intent.getStringExtra(InstanceShortcuts.EXTRA_GAME);
+        setIntent(new Intent(this, LauncherActivity.class));
+        Instance i = InstanceShortcuts.find(this, game);
+        EventLog.add(this, "launch request for '" + game + "': " + (i != null ? i.id : "no such game"));
+        if (i == null) {
+            android.widget.Toast.makeText(this, getString(R.string.instance_shortcut_missing, String.valueOf(game)),
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        play(i);
     }
 
     // -------------------- the bottom bar --------------------
@@ -444,6 +469,7 @@ public class LauncherActivity extends AppCompatActivity {
         builds.addAll(BuildJob.unfinished(this));
         adapter.notifyDataSetChanged();
         empty.setVisibility(instances.isEmpty() && builds.isEmpty() ? View.VISIBLE : View.GONE);
+        InstanceShortcuts.publish(this, instances, banners);
         if (findViewById(R.id.transfer_pane).getVisibility() == View.VISIBLE) bindTransfer();
     }
 
@@ -455,6 +481,7 @@ public class LauncherActivity extends AppCompatActivity {
         h.settings.setVisibility(View.GONE);
         h.play.setVisibility(View.GONE);
         h.updateBadge.setVisibility(View.GONE);
+        h.achievements.setVisibility(View.GONE);
         View.OnClickListener open = v -> startActivity(new Intent(this, BuildActivity.class)
                 .putExtra(BuildActivity.EXTRA_JOB, job.id));
         h.banner.setOnClickListener(open);
@@ -464,6 +491,11 @@ public class LauncherActivity extends AppCompatActivity {
 
     private void bind(Holder h, Instance i) {
         h.settings.setVisibility(View.VISIBLE);
+        // Dragon Age: Origins: the achievements list, under Play and Settings (PittePat's PR #23).
+        boolean hasAchievements = Achievements.supported(i);
+        h.achievements.setVisibility(hasAchievements ? View.VISIBLE : View.GONE);
+        h.achievements.setOnClickListener(hasAchievements ? v -> startActivity(
+                new Intent(this, AchievementsActivity.class).putExtra(InstanceActivity.EXTRA_ID, i.id)) : null);
         h.play.setVisibility(View.VISIBLE);
         h.itemView.setOnClickListener(null);
         h.name.setText(i.name);
@@ -497,6 +529,7 @@ public class LauncherActivity extends AppCompatActivity {
                 int id = item.getItemId();
                 if (id == R.id.instance_update) InstanceActions.update(this, i);
                 else if (id == R.id.instance_storage) StorageProvider.open(this, i.root);
+                else if (id == R.id.instance_shortcut) InstanceShortcuts.pin(this, i, banners.get(i.id));
                 else if (id == R.id.instance_delete) InstanceActions.confirmDelete(this, i, this::refresh);
                 return true;
             });
@@ -783,7 +816,7 @@ public class LauncherActivity extends AppCompatActivity {
     static final class Holder extends RecyclerView.ViewHolder {
         final TextView name, details, updateBadge;
         final ImageView banner;
-        final View play, settings, more;
+        final View play, settings, more, achievements;
 
         Holder(View v) {
             super(v);
@@ -794,6 +827,7 @@ public class LauncherActivity extends AppCompatActivity {
             play = v.findViewById(R.id.play);
             settings = v.findViewById(R.id.settings);
             more = v.findViewById(R.id.more);
+            achievements = v.findViewById(R.id.achievements);
         }
     }
 }

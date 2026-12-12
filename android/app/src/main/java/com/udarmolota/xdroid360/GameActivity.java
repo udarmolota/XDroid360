@@ -347,12 +347,12 @@ public class GameActivity extends SDLActivity {
 
     // The cheats menu (ui/cheats.h, cheats_android.cpp): the game is paused behind this dialog
     // while it's open. The rows are cheats_android.cpp's Row; the scripts run on the game's
-    // thread, between frames. (From PR #12 by PittePat; texts in strings.xml, a Material dialog.)
+    // thread, between frames. (From PR #12 by PittePat; texts in strings.xml; the look is GamePanel's, the game's menus'.)
     private static native String nativeCheatsUse(int row, int amount);
     private static native int nativeCheatsState();
     private static native void nativeCheatsClosed();
 
-    private androidx.appcompat.app.AlertDialog cheatsDialog;
+    private android.app.Dialog cheatsDialog;
 
     private static final int[] CHEAT_NAMES = { R.string.cheat_immortal, R.string.cheat_skills, R.string.cheat_kill,
             R.string.cheat_gold, R.string.cheat_xp, R.string.cheat_strengthen };
@@ -372,6 +372,7 @@ public class GameActivity extends SDLActivity {
             case "gold": return getString(R.string.cheat_done_gold, GOLD_LABELS[amount]);
             case "xp": return getString(R.string.cheat_done_xp, XP_LABELS[amount]);
             case "strengthened": return getString(R.string.cheat_done_strengthened);
+            case "ability": return getString(R.string.cheat_done_ability, amount);
             default: return key;
         }
     }
@@ -382,22 +383,25 @@ public class GameActivity extends SDLActivity {
             if (cheatsDialog != null || isFinishing() || isDestroyed()) {
                 return;
             }
-            // The game's own theme isn't a Material one: the dialog and its buttons take the launcher's.
-            final android.content.Context ui = new android.view.ContextThemeWrapper(this, R.style.LauncherTheme);
+            // The panel is the achievements list's (GamePanel): the game's menus' look.
+            final android.content.Context ui = GamePanel.themed(this);
             final float dp = getResources().getDisplayMetrics().density;
-            final int pad = Math.round(20 * dp);
+            final int pad = Math.round(16 * dp);
+            final int gap = Math.round(8 * dp);
             final android.widget.LinearLayout column = new android.widget.LinearLayout(ui);
             column.setOrientation(android.widget.LinearLayout.VERTICAL);
-            column.setPadding(pad, Math.round(4 * dp), pad, 0);
+            column.setPadding(pad, Math.round(4 * dp), pad, Math.round(12 * dp));
 
-            final android.widget.Button[] switches = new android.widget.Button[2];
+            final android.widget.TextView[] switches = new android.widget.TextView[2];
             final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
             final Runnable refresh = () -> {
                 int state = nativeCheatsState();
-                switches[0].setText(getString(R.string.cheat_switch, getString(CHEAT_NAMES[0]),
-                        getString((state & 1) != 0 ? R.string.cheat_on : R.string.cheat_off)));
-                switches[1].setText(getString(R.string.cheat_switch, getString(CHEAT_NAMES[1]),
-                        getString((state & 2) != 0 ? R.string.cheat_on : R.string.cheat_off)));
+                for (int i = 0; i < 2; i++) {
+                    boolean on = (state & (1 << i)) != 0;
+                    switches[i].setText(getString(R.string.cheat_switch, getString(CHEAT_NAMES[i]),
+                            getString(on ? R.string.cheat_on : R.string.cheat_off)));
+                    GamePanel.setActive(switches[i], on);
+                }
             };
             // The game applies a cheat on its next frame: the switches are read a moment after.
             final java.util.function.BiConsumer<Integer, Integer> use = (row, amount) -> {
@@ -410,58 +414,73 @@ public class GameActivity extends SDLActivity {
 
             for (int row = 0; row < CHEAT_NAMES.length; row++) {
                 final int r = row;
-                android.widget.TextView note = new android.widget.TextView(ui);
-                note.setText(CHEAT_NOTES[row]);
-                note.setTextSize(12);
-                note.setAlpha(0.7f);
+                android.widget.TextView note = GamePanel.note(ui, getString(CHEAT_NOTES[row]));
                 if (row == 3 || row == 4) {
-                    android.widget.TextView title = new android.widget.TextView(ui);
-                    title.setText(CHEAT_NAMES[row]);
-                    title.setTextSize(15);
-                    title.setPadding(0, Math.round(10 * dp), 0, 0);
-                    column.addView(title);
+                    column.addView(GamePanel.heading(ui, getString(CHEAT_NAMES[row])));
                     column.addView(note);
                     android.widget.LinearLayout line = new android.widget.LinearLayout(ui);
                     line.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                     String[] labels = row == 3 ? GOLD_LABELS : XP_LABELS;
                     for (int i = 0; i < labels.length; i++) {
                         final int a = i;
-                        com.google.android.material.button.MaterialButton b = new com.google.android.material.button.MaterialButton(
-                                ui, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-                        b.setText("+" + labels[i]);
-                        b.setAllCaps(false);
-                        b.setPadding(0, 0, 0, 0);
+                        android.widget.TextView b = GamePanel.button(ui, "+" + labels[i], true);
                         b.setOnClickListener(v -> use.accept(r, a));
                         android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(0,
                                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                        lp.setMarginEnd(Math.round(4 * dp));
+                        if (i < labels.length - 1) {
+                            lp.setMarginEnd(Math.round(6 * dp));
+                        }
                         line.addView(b, lp);
                     }
-                    column.addView(line);
+                    android.widget.LinearLayout.LayoutParams lineParams = new android.widget.LinearLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+                    lineParams.topMargin = gap;
+                    column.addView(line, lineParams);
                 } else {
-                    com.google.android.material.button.MaterialButton b = new com.google.android.material.button.MaterialButton(ui);
-                    b.setAllCaps(false);
-                    b.setText(CHEAT_NAMES[row]);
+                    android.widget.TextView b = GamePanel.button(ui, getString(CHEAT_NAMES[row]), false);
                     b.setOnClickListener(v -> use.accept(r, 0));
                     if (row < 2) {
                         switches[row] = b;
                     }
                     android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
                             android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-                    lp.topMargin = Math.round(8 * dp);
+                    lp.topMargin = Math.round(12 * dp);
                     column.addView(b, lp);
                     column.addView(note);
                 }
             }
 
+            // Add Ability: a talent, spell or skill by its id (abi_base), for the character you control.
+            column.addView(GamePanel.heading(ui, getString(R.string.cheat_ability)));
+            column.addView(GamePanel.note(ui, getString(R.string.cheat_ability_note)));
+            android.widget.LinearLayout abilityLine = new android.widget.LinearLayout(ui);
+            abilityLine.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            abilityLine.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            final android.widget.EditText abilityId = GamePanel.numberField(ui, R.string.cheat_ability_hint);
+            abilityId.setText("4020");
+            abilityLine.addView(abilityId, new android.widget.LinearLayout.LayoutParams(0,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            android.widget.TextView abilityAdd = GamePanel.button(ui, getString(R.string.cheat_ability_add), true);
+            abilityAdd.setOnClickListener(v -> {
+                try {
+                    use.accept(6, Integer.parseInt(abilityId.getText().toString().trim()));
+                } catch (NumberFormatException e) {
+                    android.widget.Toast.makeText(this, R.string.cheat_ability_hint, android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+            android.widget.LinearLayout.LayoutParams addParams = new android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            addParams.setMarginStart(Math.round(8 * dp));
+            abilityLine.addView(abilityAdd, addParams);
+            android.widget.LinearLayout.LayoutParams abilityParams = new android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            abilityParams.topMargin = gap;
+            column.addView(abilityLine, abilityParams);
+
             android.widget.ScrollView scroll = new android.widget.ScrollView(ui);
+            scroll.setFillViewport(false);
             scroll.addView(column);
-            cheatsDialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(ui)
-                    .setTitle(R.string.cheats_title)
-                    .setView(scroll)
-                    .setPositiveButton(R.string.cheats_close, null)
-                    .create();
-            cheatsDialog.setOnDismissListener(d -> {
+            cheatsDialog = GamePanel.create(this, R.string.cheats_title, scroll, () -> {
                 handler.removeCallbacksAndMessages(null);
                 cheatsDialog = null;
                 nativeCheatsClosed();
@@ -478,6 +497,64 @@ public class GameActivity extends SDLActivity {
                 cheatsDialog.dismiss();
             }
         });
+    }
+
+    // The achievements list over the paused game: the START menu's Achievements row (the runtime's
+    // ui/cheats.cpp pauses the world behind it as for the cheats; achievements_android.cpp). The
+    // same list as the launcher's (AchievementsView), in the game's menus' look.
+    private static native void nativeAchievementsClosed();
+
+    private android.app.Dialog achievementsDialog;
+
+    @SuppressWarnings("unused") // from native code (achievements_android.cpp)
+    public void showAchievements() {
+        runOnUiThread(() -> {
+            final Instance instance = current;
+            if (achievementsDialog != null || instance == null || isFinishing() || isDestroyed()) {
+                return;
+            }
+            final AchievementsView list = new AchievementsView(GamePanel.themed(this), instance, true);
+            list.reload();
+            achievementsDialog = GamePanel.create(this, R.string.achievements_title, list, () -> {
+                achievementsDialog = null;
+                nativeAchievementsClosed();
+            });
+            achievementsDialog.show();
+        });
+    }
+
+    @SuppressWarnings("unused") // from native code (achievements_android.cpp)
+    public void hideAchievements() {
+        runOnUiThread(() -> {
+            if (achievementsDialog != null) {
+                achievementsDialog.dismiss();
+            }
+        });
+    }
+
+    // Achievements (Dragon Age: Origins): the game wrote one (achievements_android.cpp, from the
+    // game's thread). It is recorded for the Achievements list in the settings and announced with a
+    // banner over the game; one that was unlocked before (a new profile, a second playthrough)
+    // is not announced again. The list comes from the game's own default.xex.
+    @SuppressWarnings("unused") // from native code (achievements_android.cpp)
+    public void onAchievementUnlocked(final int id) {
+        final Instance instance = current;
+        if (instance == null || !instance.hasAchievements()) return;
+        new Thread(() -> {
+            try {
+                XdbfAchievements.Entry entry = Achievements.find(Achievements.list(instance), id);
+                if (entry == null) {
+                    Log.w(TAG, "Achievement " + id + " is not in the game's list");
+                    return;
+                }
+                if (!Achievements.markUnlocked(instance, id)) return;
+                Log.i(TAG, "Achievement unlocked: " + id + " (" + Achievements.text(entry.name, "en") + ")");
+                final String language = Achievements.languageCode(instance);
+                runOnUiThread(() -> AchievementToast.show(this, entry, language));
+            } catch (java.io.IOException e) {
+                Log.w(TAG, "Achievement " + id + ": " + e);
+            }
+        }, "achievement").start();
     }
 
     // The in-game display (Instance.hudMode, as in Zomdroid): the "FPS: XX" counter, or the
@@ -637,6 +714,13 @@ public class GameActivity extends SDLActivity {
             // Android, must stay off for it.
             if (Instance.ME1_TITLE_ID.equals(current.titleId())) {
                 XeniaConfig.set(config, "patches", "skip_intro_logos", "false");
+            }
+            // Dragon Age's character preview (the inventory, the party picker) clears with D3D's
+            // Clear rectangles, whose clear values are in their vertices: without them every
+            // party member's preview stayed on top of the others (PittePat's PR #23). Only for
+            // Dragon Age: State of Decay's and Mass Effect's renderer keeps the shared default.
+            if (Instance.DAO_TITLE_ID.equals(current.titleId())) {
+                XeniaConfig.set(config, "xdroid360_borrado_d3d_vertices", "1");
             }
             org.json.JSONObject frameRate = current.option("frame_rate");
             String[] key = frameRate != null ? frameRate.optString("config").split("\\.", 2) : new String[0];

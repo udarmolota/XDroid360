@@ -22,8 +22,9 @@ import java.util.Locale;
  * The launcher's files in the system's file manager (Files, or any app that opens documents), as
  * Zomdroid's "Manage storage" has it: the games' folders (instances, with their game files, saves,
  * mods and logs) live in Android/data, which Android 11 and later hide from file managers. A
- * document's id is its absolute path; nothing outside the app's own external files folder is
- * served. Files can be read, written, created, renamed and deleted there.
+ * document's id is its absolute path; nothing outside the app's own external files folders (the
+ * phone's, and each SD card's) is served, each folder a root of its own. Files can be read,
+ * written, created, renamed and deleted there.
  */
 public class StorageProvider extends DocumentsProvider {
     private static final String ROOT_ID = "xdroid360";
@@ -53,10 +54,28 @@ public class StorageProvider extends DocumentsProvider {
         }
     }
 
+    /** The phone's external files folder: the first root. */
     private File base() {
         Context c = getContext();
         File external = c.getExternalFilesDir(null);
         return external != null ? external : c.getFilesDir();
+    }
+
+    /** Every root: the phone's folder, then each mounted SD card's folder for this app. */
+    private java.util.List<File> bases() {
+        java.util.List<File> out = new java.util.ArrayList<>();
+        out.add(base());
+        File[] dirs = getContext().getExternalFilesDirs(null);
+        for (int i = 1; dirs != null && i < dirs.length; i++) {
+            if (dirs[i] != null && android.os.Environment.MEDIA_MOUNTED.equals(
+                    android.os.Environment.getExternalStorageState(dirs[i]))) out.add(dirs[i]);
+        }
+        return out;
+    }
+
+    private boolean isBase(File f) {
+        for (File b : bases()) if (b.equals(f)) return true;
+        return false;
     }
 
     @Override
@@ -70,11 +89,13 @@ public class StorageProvider extends DocumentsProvider {
     private File fileFor(String documentId) throws FileNotFoundException {
         File f = new File(documentId);
         try {
-            String base = base().getCanonicalPath();
             String path = f.getCanonicalPath();
-            if (!path.equals(base) && !path.startsWith(base + File.separator)) {
-                throw new FileNotFoundException("outside the launcher's storage: " + documentId);
+            boolean inside = false;
+            for (File b : bases()) {
+                String base = b.getCanonicalPath();
+                inside |= path.equals(base) || path.startsWith(base + File.separator);
             }
+            if (!inside) throw new FileNotFoundException("outside the launcher's storage: " + documentId);
         } catch (IOException e) {
             throw new FileNotFoundException(e.toString());
         }
@@ -101,14 +122,14 @@ public class StorageProvider extends DocumentsProvider {
             flags |= Document.FLAG_SUPPORTS_WRITE;
         }
         File parent = f.getParentFile();
-        if (parent != null && parent.canWrite() && !f.equals(base())) {
+        if (parent != null && parent.canWrite() && !isBase(f)) {
             flags |= Document.FLAG_SUPPORTS_DELETE | Document.FLAG_SUPPORTS_RENAME;
         }
         String mime = mimeOf(f);
         if (mime.startsWith("image/")) flags |= Document.FLAG_SUPPORTS_THUMBNAIL;
         cursor.newRow()
                 .add(Document.COLUMN_DOCUMENT_ID, f.getAbsolutePath())
-                .add(Document.COLUMN_DISPLAY_NAME, f.equals(base()) ? getContext().getString(R.string.app_name) : f.getName())
+                .add(Document.COLUMN_DISPLAY_NAME, isBase(f) ? getContext().getString(R.string.app_name) : f.getName())
                 .add(Document.COLUMN_SIZE, f.isDirectory() ? null : f.length())
                 .add(Document.COLUMN_MIME_TYPE, mime)
                 .add(Document.COLUMN_LAST_MODIFIED, f.lastModified())
@@ -120,16 +141,19 @@ public class StorageProvider extends DocumentsProvider {
     @Override
     public Cursor queryRoots(String[] projection) {
         MatrixCursor result = new MatrixCursor(projection != null ? projection : ROOT_COLUMNS);
-        File base = base();
-        result.newRow()
-                .add(Root.COLUMN_ROOT_ID, ROOT_ID)
-                .add(Root.COLUMN_DOCUMENT_ID, base.getAbsolutePath())
-                .add(Root.COLUMN_SUMMARY, null)
-                .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE | Root.FLAG_SUPPORTS_IS_CHILD)
-                .add(Root.COLUMN_TITLE, getContext().getString(R.string.app_name))
-                .add(Root.COLUMN_MIME_TYPES, "*/*")
-                .add(Root.COLUMN_AVAILABLE_BYTES, base.getFreeSpace())
-                .add(Root.COLUMN_ICON, R.mipmap.ic_launcher);
+        java.util.List<File> bases = bases();
+        for (int i = 0; i < bases.size(); i++) {
+            File base = bases.get(i);
+            result.newRow()
+                    .add(Root.COLUMN_ROOT_ID, i == 0 ? ROOT_ID : ROOT_ID + "-sd" + i)
+                    .add(Root.COLUMN_DOCUMENT_ID, base.getAbsolutePath())
+                    .add(Root.COLUMN_SUMMARY, i == 0 ? null : getContext().getString(R.string.build_storage_sd))
+                    .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE | Root.FLAG_SUPPORTS_IS_CHILD)
+                    .add(Root.COLUMN_TITLE, getContext().getString(R.string.app_name))
+                    .add(Root.COLUMN_MIME_TYPES, "*/*")
+                    .add(Root.COLUMN_AVAILABLE_BYTES, base.getFreeSpace())
+                    .add(Root.COLUMN_ICON, R.mipmap.ic_launcher);
+        }
         return result;
     }
 
@@ -200,7 +224,7 @@ public class StorageProvider extends DocumentsProvider {
     @Override
     public void deleteDocument(String documentId) throws FileNotFoundException {
         File f = fileFor(documentId);
-        if (f.equals(base())) throw new FileNotFoundException("the launcher's own folder isn't deleted");
+        if (isBase(f)) throw new FileNotFoundException("the launcher's own folder isn't deleted");
         if (!deleteTree(f)) throw new FileNotFoundException("can't delete " + f);
     }
 

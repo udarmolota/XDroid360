@@ -5,6 +5,9 @@
         android:id="@+id/instance_update"
         android:title="@string/instance_update" />
     <item
+        android:id="@+id/instance_shortcut"
+        android:title="@string/instance_shortcut" />
+    <item
         android:id="@+id/instance_storage"
         android:title="@string/instance_storage" />
     <item

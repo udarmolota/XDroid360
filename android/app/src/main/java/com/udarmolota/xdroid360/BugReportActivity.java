@@ -281,7 +281,9 @@ public class BugReportActivity extends AppCompatActivity {
                 profiles += titleUpdate(i, bundled);
                 put(zip, "instance.txt", (i.name + "\n" + i.buildLabel() + profiles + "\ndriver " + i.driver + ", sysmem " + i.sysmem
                         + ", texture LOD " + i.textureLodToUse() + (i.textureLodBias < 0 ? " (default)" : "")
-                        + ", display " + i.hudMode + "\n\n"
+                        + ", display " + i.hudMode
+                        + "\ngame files: " + (Instance.onSdCard(this, i.root.getParentFile()) ? "SD card" : "phone storage")
+                        + " (" + i.root + ")\n\n"
                         + i.manifest.toString()).getBytes(StandardCharsets.UTF_8));
                 // The game's own log and settings, whatever it names them (dao.log, sod.log,
                 // config.toml, the game's own .toml), and the launcher's env.txt.

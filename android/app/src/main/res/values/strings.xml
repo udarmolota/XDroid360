@@ -10,6 +10,10 @@
     <string name="instance_export_log">Share the last log</string>
     <string name="instance_update">Update game</string>
     <string name="instance_storage">Manage storage</string>
+    <string name="instance_shortcut">Add to home screen</string>
+    <string name="instance_shortcut_long">Play %1$s</string>
+    <string name="instance_shortcut_unsupported">This home screen doesn\'t take shortcuts</string>
+    <string name="instance_shortcut_missing">No game \"%1$s\" in the launcher</string>
     <string name="instance_storage_none">No file manager can open folders on this phone</string>
     <string name="instance_update_text">Rebuilds \"%1$s\" for this version of the launcher. The game files, saves and settings stay; usually about a minute.</string>
     <string name="instance_update_go">Update</string>
@@ -183,6 +187,10 @@
     <string name="build_reading">Reading the game…</string>
     <string name="build_cannot">This can\'t be added</string>
     <string name="build_details">Title %1$s\n\nGame files: %2$s (free: %3$s)\nThe build, on this phone\'s own storage: %4$s (free: %5$s)</string>
+    <string name="build_storage_title">Where to put the game\'s files</string>
+    <string name="build_storage_phone">Phone storage</string>
+    <string name="build_storage_sd">SD card</string>
+    <string name="build_storage_option">%1$s (free: %2$s)</string>
     <string name="build_time">Installing includes the static recompilation of the game\'s code for the phone: 5–10 minutes, plus copying the game files. You can leave the launcher meanwhile.</string>
     <string name="build_name_hint">Name</string>
     <string name="build_start">Build</string>
@@ -296,4 +304,20 @@
     <string name="cheat_done_gold">Added %1$s gold</string>
     <string name="cheat_done_xp">Added %1$s XP</string>
     <string name="cheat_done_strengthened">The party is stronger</string>
+    <string name="cheat_ability">Add Ability (by ID)</string>
+    <string name="cheat_ability_note">Gives the character you control an ability by its id. 4020 is the Rogue\'s hidden ability: with it a mage or warrior can pick locks and disarm traps. Permanent: save first.</string>
+    <string name="cheat_ability_hint">Ability ID</string>
+    <string name="cheat_ability_add">Add</string>
+    <string name="cheat_done_ability">Ability %1$d added to the character you control</string>
+    <!-- Achievements (Dragon Age: Origins; from PittePat's PR #23): the game's own list, points and texts -->
+    <string name="achievements_title">Achievements</string>
+    <string name="achievements_summary">%1$d of %2$d unlocked · %3$d of %4$d points</string>
+    <string name="achievements_unreadable">The achievements could not be read from the game: %1$s</string>
+    <string name="achievement_unlocked">Achievement unlocked</string>
+    <string name="achievement_points">%1$d points</string>
+    <string name="achievement_secret">Secret achievement</string>
+    <string name="achievement_secret_hint">Keep playing to find out.</string>
+    <string name="achievement_open">Not unlocked yet</string>
+    <string name="achievement_done">Unlocked on %1$s</string>
+    <string name="achievement_state_locked">Locked</string>
 </resources>

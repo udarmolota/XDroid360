@@ -3524,7 +3524,8 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
     const int32_t modo_vertices = REXCVAR_GET(xdroid360_borrado_d3d_vertices);
     if (modo_vertices != 0 && memoria_) {
       const uint32_t fetch0 = r[0x4800], fetch1 = r[0x4801];
-      if ((fetch0 & 0x3) == 3 && ((fetch1 >> 2) & 0xFFFFFF) == 21 && (fetch0 & 0x1FFFFFFC) != 0) {
+      // (At least 21 words: Dragon Age's character preview fetches more; PittePat's PR #23.)
+      if ((fetch0 & 0x3) == 3 && ((fetch1 >> 2) & 0xFFFFFF) >= 21 && (fetch0 & 0x1FFFFFFC) != 0) {
         const uint8_t* vertices = memoria_->TranslatePhysical(fetch0 & 0x1FFFFFFC);
         const uint32_t endian = fetch1 & 0x3;
         const auto flotante = [&](uint32_t palabra) {

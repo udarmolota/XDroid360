@@ -8,6 +8,10 @@
     <string name="instance_export_log">Отправить последний лог</string>
     <string name="instance_update">Обновить игру</string>
     <string name="instance_storage">Управление хранилищем</string>
+    <string name="instance_shortcut">Ярлык на рабочий стол</string>
+    <string name="instance_shortcut_long">Играть: %1$s</string>
+    <string name="instance_shortcut_unsupported">Этот рабочий стол не принимает ярлыки</string>
+    <string name="instance_shortcut_missing">В лаунчере нет игры «%1$s»</string>
     <string name="instance_storage_none">На этом телефоне нет файлового менеджера, который открывает папки</string>
     <string name="instance_update_text">Пересобрать «%1$s» под эту версию лаунчера. Файлы игры, сейвы и настройки останутся; обычно около минуты.</string>
     <string name="instance_update_go">Обновить</string>
@@ -178,6 +182,10 @@
     <string name="build_reading">Читаю игру…</string>
     <string name="build_cannot">Эту игру не добавить</string>
     <string name="build_details">Title %1$s\n\nФайлы игры: %2$s (свободно: %3$s)\nСборка, во внутренней памяти телефона: %4$s (свободно: %5$s)</string>
+    <string name="build_storage_title">Куда поставить файлы игры</string>
+    <string name="build_storage_phone">Память телефона</string>
+    <string name="build_storage_sd">SD-карта</string>
+    <string name="build_storage_option">%1$s (свободно: %2$s)</string>
     <string name="build_time">Установка включает статическую перекомпиляцию кода игры под телефон: 5–10 минут плюс копирование файлов игры. Лаунчер можно свернуть.</string>
     <string name="build_name_hint">Название</string>
     <string name="build_start">Собрать</string>
@@ -289,4 +297,19 @@
     <string name="cheat_done_gold">Добавлено золота: %1$s</string>
     <string name="cheat_done_xp">Добавлено опыта: %1$s</string>
     <string name="cheat_done_strengthened">Группа стала сильнее</string>
+    <string name="cheat_ability">Добавить способность (по ID)</string>
+    <string name="cheat_ability_note">Даёт управляемому персонажу способность по её ID. 4020 — скрытая способность разбойника: с ней маг или воин может взламывать замки и обезвреживать ловушки. Необратимо: сначала сохраните игру.</string>
+    <string name="cheat_ability_hint">ID способности</string>
+    <string name="cheat_ability_add">Добавить</string>
+    <string name="cheat_done_ability">Способность %1$d добавлена управляемому персонажу</string>
+    <string name="achievements_title">Достижения</string>
+    <string name="achievements_summary">Получено %1$d из %2$d · очков %3$d из %4$d</string>
+    <string name="achievements_unreadable">Не удалось прочитать достижения игры: %1$s</string>
+    <string name="achievement_unlocked">Достижение получено</string>
+    <string name="achievement_points">Очков: %1$d</string>
+    <string name="achievement_secret">Секретное достижение</string>
+    <string name="achievement_secret_hint">Играйте дальше, чтобы узнать.</string>
+    <string name="achievement_open">Ещё не получено</string>
+    <string name="achievement_done">Получено: %1$s</string>
+    <string name="achievement_state_locked">Не получено</string>
 </resources>
