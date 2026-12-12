@@ -100,6 +100,15 @@ public class InstanceActivity extends AppCompatActivity {
         MaterialSwitch vibrate = findViewById(R.id.vibrate);
         vibrate.setChecked(instance.vibrateOnTouch);
         vibrate.setOnCheckedChangeListener((b, on) -> { instance.vibrateOnTouch = on; save(); });
+        MaterialSwitch lowLatencyAudio = findViewById(R.id.low_latency_audio);
+        lowLatencyAudio.setChecked(instance.lowLatencyAudio());
+        lowLatencyAudio.setOnCheckedChangeListener((b, on) -> {
+            try {
+                instance.setLowLatencyAudio(on);
+            } catch (java.io.IOException e) {
+                android.util.Log.w("XDroid360", "config.toml of " + instance.id + ": " + e);
+            }
+        });
 
         env = findViewById(R.id.env);
         env.setText(readEnv());

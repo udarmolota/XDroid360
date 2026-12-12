@@ -62,6 +62,8 @@
     <string name="setting_control_touch">Touch controls (move + swipe to look)</string>
     <string name="setting_control_hint">Touch: press and drag anywhere free on the left half to move; swipe the right half to look. The camera stops as soon as your finger stops moving. On-screen buttons and the D-pad remain available. Adjust camera sensitivity in the game settings, when supported.</string>
     <string name="setting_vibrate">Vibrate on on-screen buttons</string>
+    <string name="setting_low_latency_audio">Low-latency sound</string>
+    <string name="setting_low_latency_audio_hint">Bypasses the phone\'s own sound processing. Try it if the sound is noisy or distorted; turn it off if the game starts without sound. Takes effect at the next start.</string>
     <string name="driver_installed">Driver installed: %1$s</string>
     <string name="driver_not_found">No .so driver in that file.</string>
     <string name="launcher_empty_title">No game yet</string>

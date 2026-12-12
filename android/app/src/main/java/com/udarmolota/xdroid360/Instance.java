@@ -213,6 +213,20 @@ final class Instance {
         return GameActivity.gpuModel().startsWith("Adreno8") ? 60 : 30;
     }
 
+    /**
+     * Low-latency sound ([audio] low_latency in the game's config.toml, read by all three games'
+     * runtimes): AAudio's low-latency stream, which bypasses the phone's own sound processing (it
+     * made the sound noisy on an Infinix with a MediaTek chip), instead of the shared stream (the
+     * default: the low-latency one could start silent on a Galaxy S23 Ultra).
+     */
+    boolean lowLatencyAudio() {
+        return "true".equals(XeniaConfig.get(config(), "audio", "low_latency"));
+    }
+
+    void setLowLatencyAudio(boolean on) throws java.io.IOException {
+        XeniaConfig.set(config(), "audio", "low_latency", on ? "true" : "false");
+    }
+
     /** Sets the frame rate cap in the game's config.toml at once; the game reads it at start. */
     void setFrameRateCap(int fps) throws java.io.IOException {
         XeniaConfig.set(config(), "video", "frame_rate", String.valueOf(fps));
