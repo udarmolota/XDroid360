@@ -192,7 +192,7 @@ jobs:
       - name: Fetch the build's sources
         run: python3 -I scripts/fetch_build_sources.py
 
-      - name: Fetch State of Decay's profile
+      - name: Fetch the other games' profiles (State of Decay, Mass Effect, Dragon Age II)
         run: python3 -I scripts/fetch_toolchain.py --out build/fetched
 
       - name: Build DAO's game profile
@@ -207,7 +207,7 @@ jobs:
 
       # A profile made for other tools than the kit's would be refused on the phone.
       - name: Check the profiles against the kit
-        run: python3 -I scripts/check_profiles.py build/toolchain/kit/kit.json build/profile/dao.zip build/fetched/games/sod.zip build/fetched/games/me1.zip
+        run: python3 -I scripts/check_profiles.py build/toolchain/kit/kit.json build/profile/dao.zip build/fetched/games/sod.zip build/fetched/games/me1.zip build/fetched/games/da2.zip
 
       # The key store goes to the runner's temp folder, never into the workspace.
       - name: Set up release signing
@@ -231,6 +231,11 @@ jobs:
             echo "keyPassword=$KEY_PASSWORD"
           } > android/keystore.properties
 
+      # Dragon Age II's profile goes in as one of the toolchain folder's games/ (the APK build
+      # takes every zip there; State of Decay's and Mass Effect's have their own properties).
+      - name: Add Dragon Age II's profile
+        run: mkdir -p build/toolchain/games && cp build/fetched/games/da2.zip build/toolchain/games/da2.zip
+
       - name: Build the launcher APK
         working-directory: android
         run: |
@@ -253,7 +258,7 @@ jobs:
           for f in lib/arm64-v8a/libclang.so lib/arm64-v8a/liblld.so lib/arm64-v8a/libxenonrecomp.so \
                    lib/arm64-v8a/libstfsextract.so lib/arm64-v8a/libshaderlib.so \
                    lib/arm64-v8a/libdxcompiler.so lib/arm64-v8a/libSDL3.so assets/kit.zip \
-                   assets/games/dao.zip assets/games/sod.zip assets/games/me1.zip; do
+                   assets/games/dao.zip assets/games/sod.zip assets/games/me1.zip assets/games/da2.zip; do
             # A here-string, not a pipe: grep -q stops at the first match, and the writer of a
             # pipe would then fail with "Broken pipe" under pipefail.
             grep -q " $f\$" <<< "$LIST" || { echo "missing in the APK: $f"; exit 1; }

@@ -1,7 +1,7 @@
 # XDroid360
 
 **XDroid360** is an unofficial, community-developed launcher that runs Xbox 360 games on Android
-phones. Today it plays **Dragon Age: Origins**, **State of Decay** and **Mass Effect**, with a gamepad
+phones. Today it plays **Dragon Age: Origins**, **State of Decay**, **Mass Effect** and **Dragon Age II**, with a gamepad
 or the on-screen controls. The games' code runs natively on the phone's processor, and a native renderer
 draws their graphics directly with Vulkan.
 
@@ -61,6 +61,7 @@ settings. Until then it runs the old version.
 |---|---|---|
 | **Dragon Age: Origins** | the Xbox 360 disc image (`.iso`, or a `.zip` with it): the English/Italian/Spanish edition, disc 1 of the Ultimate Edition, the Russian (*Начало*), the German or the French edition. Then, from the **Import** tab: your DLC packages and Title Update 6 or 7 | playable; frame rate limit 30, 60 or none. DLC such as Warden's Keep and The Stone Prisoner just need importing; **Awakening** and the later campaigns need Title Update 7 too |
 | **State of Decay** | a `.zip` with the game's `584111E8` folder (the Xbox Live Arcade game as a console stores it). Either build of the base game: version 6, the package `000D0000/83B728DD…`, or the original version 2, `575B340E…`. The base game alone is enough; an archive that also has the DLC **Breakdown** and **Lifeline** and Title Update 6 works as it is (with version 6, the game is then built with the title update's code, which those modes need) | playable at 30 or 60 fps. The DLC get installed; playing them hasn't been checked yet |
+| **Dragon Age II** | the Xbox 360 disc image (`.iso`, or a `.zip` with it): the European edition (English, French, German, Spanish, Italian, Polish, Russian text) | new: plays with the Xenia renderer, at 30, 60 or above; saves from a PC copy work. Expect some graphics glitches while its engine hooks are still being mapped |
 | **Mass Effect** | the Xbox 360 disc image (`.iso`, or a `.zip` with it): for now **one edition only**: the English/Spanish disc with `default.xex` version 0.0.0.5 | new in 0.1.3: plays with the native renderer only, at 30 fps for now; the first install is long (see above) |
 
 ### Supported editions
@@ -77,6 +78,7 @@ add the game and tells you if your edition isn't supported yet.
 | | Title updates: 6 and 7 for the English/Italian/Spanish edition; 7 for the Russian, the German and the French | |
 | *State of Decay* (`584111E8`) | the Xbox Live Arcade game, version 6 (base package `83B728DD6B9CC37BDA757BACE34ACCE63D66BC8358`) or version 2 (base package `575B340E…`); the DLC Breakdown and Lifeline are installed if present; a title update isn't needed: Title Update 6, if present, is built in with version 6, and its Russian text is used | `25FA348E` |
 | *Mass Effect* (`4D5307E8`) | the English/Spanish edition with `default.xex` 0.0.0.5 | `572BA75D` |
+| *Dragon Age II* (`4541090B`) | the European edition (*Dragon Age II (Europe) (En,Fr,De,Es,It,Pl,Ru)*) | `01433671` |
 
 Your disc's media ID is in its `default.xex`; if your edition isn't listed, a bug report from the
 launcher (or the edition's name) helps add it.
@@ -114,7 +116,7 @@ and [ValDroid](https://github.com/udarmolota/ValDroid). A few honest notes:
 
 - **Installing takes time and space.** The phone builds each game itself. *Dragon Age: Origins* needs
   about 8 GB (and about 8 GB more while a `.zip` is unpacked); *State of Decay* about 3 GB (and about
-  2 GB more); *Mass Effect* about 9 GB. The card tells you before anything starts.
+  2 GB more); *Mass Effect* about 9 GB; *Dragon Age II* about 7 GB. The card tells you before anything starts.
 - **Phones get hot.** At 60 fps the GPU slows down after some minutes. The 30 fps limit (the game's
   card in the launcher), or a cooler, is much kinder to your hands and your battery.
 - **The first minutes are slower.** The graphics' shaders are prepared once and cached; later sessions
@@ -170,8 +172,8 @@ The games were made for the Xbox 360's PowerPC processor. When you install one, 
 **statically recompiles** its code: the phone translates the machine code from your copy into C++
 (XenonRecomp) and compiles it for ARM64 (clang and lld, built into the app), in about 5–20 minutes.
 The result runs with the game's runtime: [DAORecomp](https://github.com/96dot/Dragon-Age-Origins-Recomp)
-by 96dot for *Dragon Age: Origins*, and SoDRecomp and ME1Recomp, derived from it, for *State of
-Decay* and *Mass Effect*. They stand
+by 96dot for *Dragon Age: Origins*, and SoDRecomp, ME1Recomp and DA2Recomp, derived from it, for
+*State of Decay*, *Mass Effect* and *Dragon Age II*. They stand
 in for the console's system. The graphics go through a native renderer: the game's draw calls are
 turned into Vulkan directly, and its shaders, taken from your copy, are translated on the phone
 (XenosRecomp and DirectXShaderCompiler). Xenia's Vulkan backend, which emulates the console's GPU,
@@ -191,7 +193,7 @@ add a short description of what happened, and send. The logs are attached for yo
 ## Credits & Third-Party Sources
 
 - [DAORecomp](https://github.com/96dot/Dragon-Age-Origins-Recomp) by 96dot: the *Dragon Age: Origins*
-  runtime, and the base of *State of Decay*'s and *Mass Effect*'s
+  runtime, and the base of *State of Decay*'s, *Mass Effect*'s and *Dragon Age II*'s
 - [XenonRecomp](https://github.com/hedge-dev/XenonRecomp) by hedge-dev: PowerPC → C++ translation
 - [XenosRecomp](https://github.com/hedge-dev/XenosRecomp) by hedge-dev and Microsoft's
   [DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler): the games' shaders

@@ -1,5 +1,5 @@
 {
-  "comment": "What the APK takes from other repositories' releases, by exact asset and SHA-256 (scripts/fetch_toolchain.py): State of Decay's and Mass Effect's profiles. The toolchain itself is built by this repository's CI (toolchain/). Change only to a new release, with its published hash.",
+  "comment": "What the APK takes from other repositories' releases, by exact asset and SHA-256 (scripts/fetch_toolchain.py): State of Decay's, Mass Effect's and Dragon Age II's profiles. The toolchain itself is built by this repository's CI (toolchain/). Change only to a new release, with its published hash.",
   "assets": [
     {
       "repo": "udarmolota/SoDRecomp",
@@ -14,6 +14,13 @@
       "asset": "xdroid360-profile-me1-11.zip",
       "sha256": "530b6ff839860e1bece8d246a716209283520e5a5f9bb3359f02337e430daf08",
       "as": "games/me1.zip"
+    },
+    {
+      "repo": "udarmolota/DA2Recomp",
+      "tag": "profile-da2-3",
+      "asset": "xdroid360-profile-da2-3.zip",
+      "sha256": "2cadec82c8464f0bc2a16a031e598ae1b0b845c6c634bbb3d5ab55b8d612d785",
+      "as": "games/da2.zip"
     }
   ]
 }
