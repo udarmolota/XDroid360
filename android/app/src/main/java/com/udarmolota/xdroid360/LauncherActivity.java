@@ -343,10 +343,14 @@ public class LauncherActivity extends AppCompatActivity {
         showDlcCard();
     }
 
-    /** The DLC card: on Import, for Dragon Age: Origins (the one game with DLC to add). */
+    /** The DLC card: on Import, for the games with DLC to add (Dragon Age: Origins, Mass Effect). */
     private void showDlcCard() {
-        boolean dao = transferFor != null && Instance.DAO_TITLE_ID.equals(transferFor.titleId());
-        findViewById(R.id.transfer_dlc_card).setVisibility(!transferExport && dao ? View.VISIBLE : View.GONE);
+        boolean dlc = DlcInstaller.supports(transferFor);
+        findViewById(R.id.transfer_dlc_card).setVisibility(!transferExport && dlc ? View.VISIBLE : View.GONE);
+        if (dlc) {
+            boolean me1 = Instance.ME1_TITLE_ID.equals(transferFor.titleId());
+            ((TextView) findViewById(R.id.transfer_dlc_hint)).setText(me1 ? R.string.transfer_dlc_hint_me1 : R.string.transfer_dlc_hint);
+        }
     }
 
     /** Installs the picked packages in the background, with a progress dialog, then says what happened. */
@@ -410,6 +414,7 @@ public class LauncherActivity extends AppCompatActivity {
         else if (r.updateAlready) line(s, getString(R.string.dlc_update_already));
         else if (r.updateUnknown) line(s, getString(R.string.dlc_update_unknown));
         else if (r.updateOtherEdition) line(s, getString(R.string.dlc_update_other));
+        else if (r.updateNotNeeded) line(s, getString(R.string.dlc_update_not_needed));
         if (!r.installed.isEmpty()) line(s, getString(R.string.dlc_installed, String.join(", ", r.installed)));
         if (!r.already.isEmpty()) line(s, getString(R.string.dlc_already, String.join(", ", r.already)));
         if (!r.needUpdate.isEmpty()) line(s, getString(R.string.dlc_need_update, String.join(", ", r.needUpdate)));

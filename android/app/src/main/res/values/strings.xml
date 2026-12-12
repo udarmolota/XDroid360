@@ -148,6 +148,8 @@
     <string name="transfer_pad_export_hint">Where you put this game\'s on-screen buttons, as a small file, to use on another phone or another game card.</string>
     <string name="transfer_dlc">Downloadable content</string>
     <string name="transfer_dlc_hint">Your own DLC packages and the game\'s title update: the files copied from a console\'s Content/0000000000000000/454108C0 folder (00000002 holds the DLC, 000B0000 the title update), a .zip of them, or the Ultimate Edition\'s second disc image. You can pick several. Awakening and the campaigns after it need Title Update 6 or 7.</string>
+    <string name="transfer_dlc_hint_me1">Your own DLC packages for Mass Effect (Bring Down the Sky): the files copied from a console\'s Content/0000000000000000/4D5307E8/00000002 folder, or a .zip with them. Mass Effect needs no title update.</string>
+    <string name="dlc_update_not_needed">This game needs no title update: the one found wasn\'t installed.</string>
     <string name="dlc_working">Installing downloadable content</string>
     <string name="dlc_done">Downloadable content</string>
     <string name="dlc_installed">Installed: %1$s</string>

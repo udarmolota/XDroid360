@@ -144,6 +144,8 @@
     <string name="transfer_pad_export_hint">Расположение экранных кнопок этой игры маленьким файлом, чтобы перенести его на другой телефон или в другую карточку игры.</string>
     <string name="transfer_dlc">Дополнения (DLC)</string>
     <string name="transfer_dlc_hint">Ваши собственные пакеты DLC и обновление игры: файлы, скопированные с консоли из папки Content/0000000000000000/454108C0 (в 00000002 лежат DLC, в 000B0000 обновление), .zip с ними или образ второго диска Ultimate Edition. Можно выбрать несколько. Awakening и последующим кампаниям нужно обновление Title Update 6 или 7.</string>
+    <string name="transfer_dlc_hint_me1">Ваши собственные пакеты DLC для Mass Effect (Bring Down the Sky): файлы, скопированные с консоли из папки Content/0000000000000000/4D5307E8/00000002, или .zip с ними. Обновление игры для Mass Effect не нужно.</string>
+    <string name="dlc_update_not_needed">Этой игре обновление не нужно: найденное обновление не установлено.</string>
     <string name="dlc_working">Установка дополнений</string>
     <string name="dlc_done">Дополнения</string>
     <string name="dlc_installed">Установлено: %1$s</string>

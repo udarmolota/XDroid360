@@ -20,7 +20,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 
 /**
- * Dragon Age: Origins' downloadable content from the player's own Xbox 360 packages: package
+ * A game's downloadable content from the player's own Xbox 360 packages (Dragon Age: Origins, and
+ * Mass Effect's Bring Down the Sky, whose runtime takes it the same way; the folders below are
+ * under the game's own title ID). For Dragon Age: package
  * files (as copied from a console's Content\0000000000000000\454108C0\00000002\), a .zip of them,
  * or the Ultimate Edition's second disc image. Each DLC package is extracted by the STFS reader
  * (StfsExtractor) to userdata/content/454108C0/00000002/<content ID>/ with its name beside it,
@@ -35,7 +37,12 @@ import java.util.zip.ZipEntry;
  * time are installed too; without a title update those campaigns are passed over.
  */
 final class DlcInstaller {
-    private static final String TITLE_ID = Instance.DAO_TITLE_ID;
+    /** The games whose DLC the launcher installs: Dragon Age: Origins and Mass Effect. */
+    static boolean supports(Instance instance) {
+        String t = instance != null ? instance.titleId() : "";
+        return Instance.DAO_TITLE_ID.equals(t) || Instance.ME1_TITLE_ID.equals(t);
+    }
+
     private static final String TYPE_DLC = "0x00000002", TYPE_TITLE_UPDATE = "0x000B0000";
     /** The DLC that need Title Update 6 or 7, by words of their display names (lower case). */
     private static final String[] NEEDS_UPDATE = { "awakening", "leliana", "darkspawn", "golems", "witch hunt" };
@@ -69,10 +76,13 @@ final class DlcInstaller {
         int updateInstalled;
         /** A title update was found that's already installed, for another edition, or unknown. */
         boolean updateAlready, updateOtherEdition, updateUnknown;
+        /** A title update was found for a game that takes none (Mass Effect). */
+        boolean updateNotNeeded;
 
         boolean nothingFound() {
             return installed.isEmpty() && already.isEmpty() && needUpdate.isEmpty() && failed.isEmpty()
-                    && updateInstalled == 0 && !updateAlready && !updateOtherEdition && !updateUnknown;
+                    && updateInstalled == 0 && !updateAlready && !updateOtherEdition && !updateUnknown
+                    && !updateNotNeeded;
         }
     }
 
@@ -83,6 +93,10 @@ final class DlcInstaller {
 
     private final Context context;
     private final Instance instance;
+    /** The game's title ID: its packages are the ones installed, under content/<title>/. */
+    private final String titleId;
+    /** Dragon Age: the only game with title updates and campaigns that need one. */
+    private final boolean dao;
     private final Report report;
     private final AtomicBoolean cancelled;
     private final Result result = new Result();
@@ -91,6 +105,8 @@ final class DlcInstaller {
     private DlcInstaller(Context context, Instance instance, Report report, AtomicBoolean cancelled) {
         this.context = context;
         this.instance = instance;
+        this.titleId = instance.titleId();
+        this.dao = Instance.DAO_TITLE_ID.equals(titleId);
         this.report = report;
         this.cancelled = cancelled;
         // On the instance's own storage: a zipped package (2 GB for Awakening) is inflated here
@@ -284,12 +300,16 @@ final class DlcInstaller {
         String title = h.optString("title_id").toUpperCase(Locale.ROOT);
         String type = h.optString("content_type");
         String name = h.optString("display_name", h.optString("content_id"));
-        if (!TITLE_ID.equals(title)) {
+        if (!titleId.equals(title)) {
             if (pass == 2) result.otherGames++;
             return false;
         }
         if (TYPE_TITLE_UPDATE.equalsIgnoreCase(type)) {
             if (pass != 1) return false;
+            if (!dao) {
+                result.updateNotNeeded = true; // Mass Effect runs without one
+                return false;
+            }
             String media = h.optString("media_id").toUpperCase(Locale.ROOT);
             if (!discMedia.isEmpty() && !discMedia.equals(media)) {
                 result.updateOtherEdition = true; // another edition's update, in a zip of them all
@@ -303,7 +323,7 @@ final class DlcInstaller {
         }
         if (pass != 2 || !TYPE_DLC.equalsIgnoreCase(type)) return false; // a save, the disc's art...
         String lower = name.toLowerCase(Locale.ROOT);
-        for (String word : NEEDS_UPDATE) {
+        for (String word : dao ? NEEDS_UPDATE : new String[0]) {
             if (lower.contains(word) && installedUpdate(instance) == 0) {
                 result.needUpdate.add(name);
                 return false;
@@ -318,7 +338,7 @@ final class DlcInstaller {
     }
 
     private File dlcFolder() {
-        return new File(instance.userdata(), "content/" + TITLE_ID + "/00000002");
+        return new File(instance.userdata(), "content/" + titleId + "/00000002");
     }
 
     private void fromPackage(ParcelFileDescriptor pfd, String probe, double from) throws Recipe.Failure {
