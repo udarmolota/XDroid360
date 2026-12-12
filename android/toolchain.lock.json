@@ -3,9 +3,9 @@
   "assets": [
     {
       "repo": "udarmolota/SoDRecomp",
-      "tag": "profile-sod-17",
-      "asset": "xdroid360-profile-sod-17.zip",
-      "sha256": "0fb5000202250c851bf71f701cb32da5bde70bb877730ad373be5163cb78dde0",
+      "tag": "profile-sod-18",
+      "asset": "xdroid360-profile-sod-18.zip",
+      "sha256": "e9c7342d1909c6bda6b62bff9551dff0b9a39a3a042824768fc203989b2730be",
       "as": "games/sod.zip"
     },
     {
