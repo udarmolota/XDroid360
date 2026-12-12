@@ -10,9 +10,9 @@
     },
     {
       "repo": "udarmolota/ME1Recomp",
-      "tag": "profile-me1-10",
-      "asset": "xdroid360-profile-me1-10.zip",
-      "sha256": "aeed07f7c0ec31d65cf2e71e9dcf373e4a055047d927a37a2fc18ae8834bae78",
+      "tag": "profile-me1-11",
+      "asset": "xdroid360-profile-me1-11.zip",
+      "sha256": "530b6ff839860e1bece8d246a716209283520e5a5f9bb3359f02337e430daf08",
       "as": "games/me1.zip"
     }
   ]
