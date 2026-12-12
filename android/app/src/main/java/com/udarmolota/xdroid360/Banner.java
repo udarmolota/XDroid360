@@ -58,6 +58,7 @@ final class Banner {
         switch (instance.titleId()) {
             case "584111E8": return BitmapFactory.decodeResource(context.getResources(), R.drawable.banner_584111e8);
             case "4D5307E8": return BitmapFactory.decodeResource(context.getResources(), R.drawable.banner_4d5307e8);
+            case "4541090B": return BitmapFactory.decodeResource(context.getResources(), R.drawable.banner_4541090b);
             default: return null;
         }
     }
