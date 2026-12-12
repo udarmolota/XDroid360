@@ -366,6 +366,73 @@
                         android:layout_height="wrap_content"
                         android:text="@string/setting_low_latency_audio_hint"
                         android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                    <!-- Gyroscope aim (GyroAim): hidden on a phone without a gyroscope. -->
+                    <LinearLayout
+                        android:id="@+id/gyro_group"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical">
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/gyro_aim"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/setting_gyro_aim" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/setting_gyro_aim_hint"
+                            android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                        <LinearLayout
+                            android:id="@+id/gyro_options"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:text="@string/setting_gyro_button"
+                                android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+                            <Spinner
+                                android:id="@+id/gyro_button"
+                                android:layout_width="match_parent"
+                                android:layout_height="48dp" />
+
+                            <TextView
+                                android:id="@+id/gyro_sensitivity_label"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/gyro_sensitivity"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:stepSize="0.1"
+                                android:valueFrom="0.5"
+                                android:valueTo="5.0" />
+
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/gyro_invert_x"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/setting_gyro_invert_x" />
+
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/gyro_invert_y"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/setting_gyro_invert_y" />
+                        </LinearLayout>
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

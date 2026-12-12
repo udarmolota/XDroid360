@@ -221,6 +221,15 @@ public class GameActivity extends SDLActivity {
     @Override
     public boolean dispatchGenericMotionEvent(android.view.MotionEvent event) {
         if (pad != null && fromGamepad(event.getSource())) pad.setGamepadInUse(true);
+        // A physical pad's triggers, for the gyroscope aim (the game reads the pad itself).
+        if ((event.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK
+                && event.getActionMasked() == android.view.MotionEvent.ACTION_MOVE) {
+            float left = Math.max(event.getAxisValue(android.view.MotionEvent.AXIS_LTRIGGER),
+                    event.getAxisValue(android.view.MotionEvent.AXIS_BRAKE));
+            float right = Math.max(event.getAxisValue(android.view.MotionEvent.AXIS_RTRIGGER),
+                    event.getAxisValue(android.view.MotionEvent.AXIS_GAS));
+            GyroAim.get().physicalTriggers(left, right);
+        }
         return super.dispatchGenericMotionEvent(event);
     }
 
@@ -258,12 +267,17 @@ public class GameActivity extends SDLActivity {
         // its disconnect/reconnect when the SurfaceView's window is recreated.
         pausedSinceLastResume = true;
         surfaceRecoveryHandler.removeCallbacks(surfaceRecoveryTask);
+        GyroAim.get().stop();
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (current != null) {
+            GyroAim.get().start(this, current.gyroAimToUse(), current.gyroButton, current.gyroSensitivity,
+                    current.gyroInvertX, current.gyroInvertY);
+        }
         if (pausedSinceLastResume) {
             pausedSinceLastResume = false;
             surfaceRecoveryPending = true;

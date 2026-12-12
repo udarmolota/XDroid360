@@ -107,6 +107,20 @@ final class Instance {
         return SOD_TITLE_ID.equals(titleId()) && new File(root, "russian/gamedata.pak").isFile();
     }
     boolean vibrateOnTouch = false;
+    /**
+     * Gyroscope aim (GyroAim): -1 for the game's default (on for the shooters, Mass Effect and
+     * State of Decay; off for the Dragon Age games, which have no aiming), 0 off, 1 while aiming.
+     */
+    int gyroAim = -1;
+    /** The aim button that turns it on (GyroAim.BUTTON_*), its sensitivity, its directions. */
+    int gyroButton = GyroAim.BUTTON_LT;
+    float gyroSensitivity = GyroAim.SENSITIVITY_DEFAULT;
+    boolean gyroInvertX, gyroInvertY;
+
+    boolean gyroAimToUse() {
+        if (gyroAim >= 0) return gyroAim == 1;
+        return ME1_TITLE_ID.equals(titleId()) || SOD_TITLE_ID.equals(titleId());
+    }
     static final String CONTROLS_GAMEPAD = "gamepad", CONTROLS_TOUCH = "touch";
     /** On-screen control mode; old installs retain the original two-stick mode. */
     String controlMode = CONTROLS_GAMEPAD;
@@ -260,6 +274,19 @@ final class Instance {
         return out;
     }
 
+    /**
+     * What the card and the settings show: the profile the game was built from ("Profile dao-16",
+     * translated), since every game is now built on the phone. buildLabel's longer text, which
+     * still tells the older kinds apart, stays for bug reports and the event log.
+     */
+    String cardLabel(android.content.Context context) {
+        JSONObject recipe = manifest.optJSONObject("recipe");
+        if (!isDev() && recipe != null) {
+            return context.getString(R.string.instance_profile, recipe.optString("version", "?"));
+        }
+        return buildLabel();
+    }
+
     String buildLabel() {
         if (isDev()) return "development build (game built into the APK)";
         JSONObject recipe = manifest.optJSONObject("recipe");
@@ -311,6 +338,11 @@ final class Instance {
             s.put("language", language);
             s.put("diagnostics", diagnostics);
             s.put("vibrate_on_touch", vibrateOnTouch);
+            s.put("gyro_aim", gyroAim);
+            s.put("gyro_button", gyroButton);
+            s.put("gyro_sensitivity", (double) gyroSensitivity);
+            s.put("gyro_invert_x", gyroInvertX);
+            s.put("gyro_invert_y", gyroInvertY);
             s.put("control_mode", controlMode);
             s.put("frame_rate", frameRate);
             s.put("preset", preset);
@@ -358,6 +390,11 @@ final class Instance {
                 hudMode = s.has("hud_mode") ? s.optInt("hud_mode", hudMode)
                         : s.optBoolean("perf_overlay", true) ? HUD_FULL : HUD_OFF;
                 vibrateOnTouch = s.optBoolean("vibrate_on_touch", vibrateOnTouch);
+                gyroAim = s.optInt("gyro_aim", gyroAim);
+                gyroButton = s.optInt("gyro_button", gyroButton);
+                gyroSensitivity = (float) s.optDouble("gyro_sensitivity", gyroSensitivity);
+                gyroInvertX = s.optBoolean("gyro_invert_x", gyroInvertX);
+                gyroInvertY = s.optBoolean("gyro_invert_y", gyroInvertY);
                 String mode = s.optString("control_mode", CONTROLS_GAMEPAD);
                 controlMode = CONTROLS_TOUCH.equals(mode) ? CONTROLS_TOUCH : CONTROLS_GAMEPAD;
                 frameRate = s.optInt("frame_rate", frameRate);

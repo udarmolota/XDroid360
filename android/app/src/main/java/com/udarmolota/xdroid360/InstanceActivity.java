@@ -57,7 +57,7 @@ public class InstanceActivity extends AppCompatActivity {
             if (b != null) runOnUiThread(() -> banner.setImageBitmap(b));
         }).start();
 
-        StringBuilder d = new StringBuilder(instance.buildLabel());
+        StringBuilder d = new StringBuilder(instance.cardLabel(this));
         if (!instance.isDev()) {
             d.append("\n").append(Formatter.formatFileSize(this, instance.manifest.optLong("game_bytes", 0)));
             d.append(", ").append(instance.manifest.optInt("game_files", 0)).append(" files");
@@ -100,6 +100,7 @@ public class InstanceActivity extends AppCompatActivity {
         MaterialSwitch vibrate = findViewById(R.id.vibrate);
         vibrate.setChecked(instance.vibrateOnTouch);
         vibrate.setOnCheckedChangeListener((b, on) -> { instance.vibrateOnTouch = on; save(); });
+        bindGyro();
         MaterialSwitch lowLatencyAudio = findViewById(R.id.low_latency_audio);
         lowLatencyAudio.setChecked(instance.lowLatencyAudio());
         lowLatencyAudio.setOnCheckedChangeListener((b, on) -> {
@@ -322,6 +323,46 @@ public class InstanceActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    /** Gyroscope aim: on/off (the game's default until changed), the aim button, sensitivity, directions. */
+    private void bindGyro() {
+        View group = findViewById(R.id.gyro_group);
+        if (!GyroAim.available(this)) {
+            group.setVisibility(View.GONE);
+            return;
+        }
+        View options = findViewById(R.id.gyro_options);
+        MaterialSwitch on = findViewById(R.id.gyro_aim);
+        on.setChecked(instance.gyroAimToUse());
+        options.setVisibility(on.isChecked() ? View.VISIBLE : View.GONE);
+        on.setOnCheckedChangeListener((b, checked) -> {
+            instance.gyroAim = checked ? 1 : 0;
+            options.setVisibility(checked ? View.VISIBLE : View.GONE);
+            save();
+        });
+        bindSpinner(findViewById(R.id.gyro_button), R.array.gyro_buttons, instance.gyroButton, i -> {
+            instance.gyroButton = i;
+            save();
+        });
+        TextView label = findViewById(R.id.gyro_sensitivity_label);
+        com.google.android.material.slider.Slider slider = findViewById(R.id.gyro_sensitivity);
+        float value = Math.round(Math.max(GyroAim.SENSITIVITY_MIN, Math.min(GyroAim.SENSITIVITY_MAX, instance.gyroSensitivity)) * 10) / 10f;
+        slider.setValue(value);
+        label.setText(getString(R.string.setting_gyro_sensitivity, value));
+        slider.addOnChangeListener((s, v, fromUser) -> {
+            label.setText(getString(R.string.setting_gyro_sensitivity, v));
+            if (fromUser) {
+                instance.gyroSensitivity = v;
+                save();
+            }
+        });
+        MaterialSwitch invertX = findViewById(R.id.gyro_invert_x);
+        invertX.setChecked(instance.gyroInvertX);
+        invertX.setOnCheckedChangeListener((b, checked) -> { instance.gyroInvertX = checked; save(); });
+        MaterialSwitch invertY = findViewById(R.id.gyro_invert_y);
+        invertY.setChecked(instance.gyroInvertY);
+        invertY.setOnCheckedChangeListener((b, checked) -> { instance.gyroInvertY = checked; save(); });
     }
 
     private void bindSpinner(Spinner spinner, int array, int selected, OnPick onPick) {

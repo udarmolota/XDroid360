@@ -7,6 +7,7 @@
     <string name="instance_settings">Настройки</string>
     <string name="instance_export_log">Отправить последний лог</string>
     <string name="instance_update">Обновить игру</string>
+    <string name="instance_profile">Профиль %1$s</string>
     <string name="instance_storage">Управление хранилищем</string>
     <string name="instance_shortcut">Ярлык на рабочий стол</string>
     <string name="instance_shortcut_long">Играть: %1$s</string>
@@ -66,6 +67,17 @@
     <string name="setting_vibrate">Вибрация экранных кнопок</string>
     <string name="setting_low_latency_audio">Звук с малой задержкой</string>
     <string name="setting_low_latency_audio_hint">Звук идёт в обход обработки самого телефона. Включите, если звук шумит или искажён; выключите, если игра запускается без звука. Применяется при следующем запуске.</string>
+    <string name="setting_gyro_aim">Прицел гироскопом</string>
+    <string name="setting_gyro_aim_hint">Пока зажата кнопка прицеливания, повороты и наклоны телефона двигают прицел, как правый стик. По умолчанию включено в Mass Effect и State of Decay. Работает с экранными кнопками и с геймпадом, в котором держится телефон.</string>
+    <string name="setting_gyro_button">Кнопка прицеливания</string>
+    <string name="setting_gyro_sensitivity">Чувствительность гироскопа: %1$.1f</string>
+    <string name="setting_gyro_invert_x">Гироскоп: влево и вправо наоборот</string>
+    <string name="setting_gyro_invert_y">Гироскоп: вверх и вниз наоборот</string>
+    <string-array name="gyro_buttons">
+        <item>LT (левый триггер)</item>
+        <item>RT (правый триггер)</item>
+        <item>Любой триггер</item>
+    </string-array>
     <string name="driver_installed">Драйвер установлен: %1$s</string>
     <string name="driver_not_found">В этом файле нет драйвера .so.</string>
     <string name="launcher_empty_title">Игры пока нет</string>

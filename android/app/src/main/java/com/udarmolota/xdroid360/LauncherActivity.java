@@ -504,7 +504,7 @@ public class LauncherActivity extends AppCompatActivity {
         h.play.setVisibility(View.VISIBLE);
         h.itemView.setOnClickListener(null);
         h.name.setText(i.name);
-        h.details.setText(i.buildLabel());
+        h.details.setText(i.cardLabel(this));
         Recipe newer = i.newerProfile(this);
         h.updateBadge.setVisibility(newer != null ? View.VISIBLE : View.GONE);
         if (newer != null) {

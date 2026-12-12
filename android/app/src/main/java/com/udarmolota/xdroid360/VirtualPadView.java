@@ -764,7 +764,8 @@ public class VirtualPadView extends View {
     }
 
     private void send() {
-        if (sendsToGame) VirtualPad.nativeSetState(buttons, leftX, leftY, rightX, rightY, leftTrigger, rightTrigger);
+        // Through the gyroscope aim, which adds the phone's turn to the right stick while aiming.
+        if (sendsToGame) GyroAim.get().padState(buttons, leftX, leftY, rightX, rightY, leftTrigger, rightTrigger);
         invalidate();
     }
 

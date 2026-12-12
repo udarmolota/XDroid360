@@ -9,6 +9,7 @@
     <string name="instance_settings">Settings</string>
     <string name="instance_export_log">Share the last log</string>
     <string name="instance_update">Update game</string>
+    <string name="instance_profile">Profile %1$s</string>
     <string name="instance_storage">Manage storage</string>
     <string name="instance_shortcut">Add to home screen</string>
     <string name="instance_shortcut_long">Play %1$s</string>
@@ -68,6 +69,17 @@
     <string name="setting_vibrate">Vibrate on on-screen buttons</string>
     <string name="setting_low_latency_audio">Low-latency sound</string>
     <string name="setting_low_latency_audio_hint">Bypasses the phone\'s own sound processing. Try it if the sound is noisy or distorted; turn it off if the game starts without sound. Takes effect at the next start.</string>
+    <string name="setting_gyro_aim">Gyroscope aim</string>
+    <string name="setting_gyro_aim_hint">While the aim button is held, turning or tilting the phone moves the aim, as the right stick does. On by default in Mass Effect and State of Decay. Works with the on-screen buttons and with a gamepad holding the phone.</string>
+    <string name="setting_gyro_button">Aim button</string>
+    <string name="setting_gyro_sensitivity">Gyroscope sensitivity: %1$.1f</string>
+    <string name="setting_gyro_invert_x">Gyroscope: left and right the other way</string>
+    <string name="setting_gyro_invert_y">Gyroscope: up and down the other way</string>
+    <string-array name="gyro_buttons">
+        <item>LT (left trigger)</item>
+        <item>RT (right trigger)</item>
+        <item>Either trigger</item>
+    </string-array>
     <string name="driver_installed">Driver installed: %1$s</string>
     <string name="driver_not_found">No .so driver in that file.</string>
     <string name="launcher_empty_title">No game yet</string>
