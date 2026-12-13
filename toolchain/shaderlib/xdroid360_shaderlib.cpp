@@ -14,6 +14,8 @@
 //   (its Unreal packages, *.xxx: ue3_reader.inc, ported by the ME1 session from ue3_shaders.py).
 //   --add <dir> (any number): containers the game built at run time, one file each, as its hook wrote
 //   them on an earlier run (<userdata>/runtime_shaders/*.bin); a missing folder is passed over.
+//   --add <file>: one more archive read like <input> (Dragon Age II keeps most of its shaders in
+//   materialdefinitions.erf, next to shaders.erf); a missing file is passed over too.
 // stdout, one line each:
 //   containers <n>
 //   progress <done>/<total>              (every 10 shaders, and at the end)
@@ -401,12 +403,23 @@ std::vector<Container> ExtractFromPak(const std::vector<uint8_t>& pak) {
 // <userdata>/runtime_shaders/{vs,ps}_<FNV-1a 64>.bin, the 2005 or 2008 container as is. A folder that
 // isn't there yet (no run before) is passed over; a file that isn't one valid container is skipped. Those
 // already in `containers` aren't added twice. Returns how many were added.
+// --add <file>: an archive like the main input (ExtractContainers), its containers added the same way.
+std::vector<Container> ExtractContainers(const std::vector<uint8_t>& file);
+
 size_t AddContainerFiles(const std::vector<std::string>& dirs, std::vector<Container>& containers) {
   std::set<std::vector<uint8_t>> seen;
   for (const Container& c : containers) seen.insert(c.data);
   size_t added = 0;
   for (const std::string& dir : dirs) {
     std::error_code ec;
+    if (std::filesystem::is_regular_file(dir, ec)) {
+      for (Container& c : ExtractContainers(ReadFile(dir))) {
+        if (!seen.insert(c.data).second) continue;
+        containers.push_back(std::move(c));
+        ++added;
+      }
+      continue;
+    }
     if (!std::filesystem::is_directory(dir, ec)) continue;
     std::vector<std::filesystem::path> files;
     for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
