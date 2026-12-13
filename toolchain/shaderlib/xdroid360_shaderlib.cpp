@@ -10,7 +10,7 @@
 // no shader for.
 //
 // Usage: libshaderlib.so <input> <out.nfsp> [-j N] [--hlsl <dir>]
-//   <input>: Dragon Age's shaders.erf, State of Decay's shaders.pak, or Mass Effect's game folder
+//   <input>: Dragon Age's or Dragon Age II's shaders.erf, State of Decay's shaders.pak, or Mass Effect's game folder
 //   (its Unreal packages, *.xxx: ue3_reader.inc, ported by the ME1 session from ue3_shaders.py).
 //   --add <dir> (any number): containers the game built at run time, one file each, as its hook wrote
 //   them on an earlier run (<userdata>/runtime_shaders/*.bin); a missing folder is passed over.
@@ -177,6 +177,48 @@ std::vector<Container> ExtractFromErf(const std::vector<uint8_t>& erf) {
       if (blob.empty()) blob = Inflate(erf.data() + off, packed, size, -15);
       if (blob.empty()) continue;
     }
+    ScanContainers(name, blob, seen, out);
+  }
+  return out;
+}
+
+// Dragon Age II, packages/core/data/shaders.erf: ERF V3.0 (layout read by the DA2 session on
+// her disc). Header: "ERF V3.0" in UTF-16LE, u32 string-table size at 0x10, u32 entry count at
+// 0x14, u32 flags at 0x18 (compression = flags >> 29; 3 = XMemCompress LZX), u32 module id and a
+// 16-byte digest; entries follow the string table at 0x30, 28 bytes each: u32 name offset
+// (0xFFFFFFFF: none), u64 name hash, u32 type hash, u32 data offset, u32 packed size, u32 size.
+// The shaders have no names, only the hash, so a container is named <name hash>_<offset>.
+bool IsErfV3(const std::vector<uint8_t>& f) {
+  static const char kMagic[] = "ERF V3.0";
+  if (f.size() < 0x30) return false;
+  for (int i = 0; i < 8; ++i) {
+    if (f[i * 2] != uint8_t(kMagic[i]) || f[i * 2 + 1] != 0) return false;
+  }
+  return true;
+}
+
+std::vector<Container> ExtractFromErfV3(const std::vector<uint8_t>& erf) {
+  const uint32_t strings = Le32(erf, 0x10), count = Le32(erf, 0x14), compression = Le32(erf, 0x18) >> 29;
+  const uint64_t table = 0x30 + uint64_t(strings);
+  if (table + uint64_t(count) * 28 > erf.size()) throw std::invalid_argument("ERF V3.0 entry table truncated");
+  std::vector<Container> out;
+  std::set<std::vector<uint8_t>> seen;
+  for (uint32_t i = 0; i < count; ++i) {
+    const size_t e = size_t(table) + size_t(i) * 28;
+    const uint64_t hash = uint64_t(Le32(erf, e + 4)) | uint64_t(Le32(erf, e + 8)) << 32;
+    const uint32_t off = Le32(erf, e + 16), packed = Le32(erf, e + 20), size = Le32(erf, e + 24);
+    if (off > erf.size() || packed > erf.size() - off) continue;
+    std::vector<uint8_t> blob;
+    if (packed == size) {
+      blob.assign(erf.begin() + off, erf.begin() + off + packed);
+    } else if (compression == 3) {
+      blob = XMemDecompress(erf.data() + off, packed, size);
+      if (blob.empty()) continue;
+    } else {
+      continue;  // no other compression seen in Dragon Age II
+    }
+    char name[17];
+    std::snprintf(name, sizeof name, "%016llx", static_cast<unsigned long long>(hash));
     ScanContainers(name, blob, seen, out);
   }
   return out;
@@ -393,11 +435,13 @@ size_t AddContainerFiles(const std::vector<std::string>& dirs, std::vector<Conta
   return added;
 }
 
-// Which game's shaders the file holds: Dragon Age's shaders.erf or State of Decay's shaders.pak.
+// Which game's shaders the file holds: Dragon Age's or Dragon Age II's shaders.erf, or State of
+// Decay's shaders.pak.
 std::vector<Container> ExtractContainers(const std::vector<uint8_t>& file) {
   if (file.size() >= 0x20 && std::memcmp(file.data(), "ERF V2.1", 8) == 0) return ExtractFromErf(file);
+  if (IsErfV3(file)) return ExtractFromErfV3(file);
   if (file.size() >= 4 && std::memcmp(file.data(), "PK\x03\x04", 4) == 0) return ExtractFromPak(file);
-  throw std::invalid_argument("neither an ERF V2.1 (shaders.erf) nor a zip (shaders.pak)");
+  throw std::invalid_argument("neither an ERF V2.1 / V3.0 (shaders.erf) nor a zip (shaders.pak)");
 }
 
 struct Result {

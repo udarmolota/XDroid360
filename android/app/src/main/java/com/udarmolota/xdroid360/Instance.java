@@ -24,6 +24,7 @@ final class Instance {
     static final String DAO_TITLE_ID = "454108C0";
     static final String SOD_TITLE_ID = "584111E8";
     static final String ME1_TITLE_ID = "4D5307E8";
+    static final String DA2_TITLE_ID = "4541090B";
 
     // Settings, kept in instance.json.
     /** auto: the built-in Turnip on an Adreno 8xx (what it is made for) or 7xx, else the phone's own. */
@@ -147,7 +148,8 @@ final class Instance {
      */
     boolean hasNativeRenderer() {
         String id = titleId();
-        return DAO_TITLE_ID.equals(id) || SOD_TITLE_ID.equals(id) || ME1_TITLE_ID.equals(id);
+        return DAO_TITLE_ID.equals(id) || SOD_TITLE_ID.equals(id) || ME1_TITLE_ID.equals(id)
+                || DA2_TITLE_ID.equals(id);
     }
 
     /**
