@@ -328,7 +328,7 @@ public class InstanceActivity extends AppCompatActivity {
     /** Gyroscope aim: on/off (the game's default until changed), the aim button, sensitivity, directions. */
     private void bindGyro() {
         View group = findViewById(R.id.gyro_group);
-        if (!GyroAim.available(this)) {
+        if (!GyroAim.available(this) || !instance.gyroAimOffered()) {
             group.setVisibility(View.GONE);
             return;
         }

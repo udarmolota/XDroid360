@@ -118,7 +118,14 @@ final class Instance {
     float gyroSensitivity = GyroAim.SENSITIVITY_DEFAULT;
     boolean gyroInvertX, gyroInvertY;
 
+    /** Dragon Age: Origins and II have no use for gyroscope aim (her test, 2026-12-13): no setting, never on. */
+    boolean gyroAimOffered() {
+        String t = titleId();
+        return !DAO_TITLE_ID.equals(t) && !DA2_TITLE_ID.equals(t);
+    }
+
     boolean gyroAimToUse() {
+        if (!gyroAimOffered()) return false;
         if (gyroAim >= 0) return gyroAim == 1;
         return ME1_TITLE_ID.equals(titleId()) || SOD_TITLE_ID.equals(titleId());
     }
