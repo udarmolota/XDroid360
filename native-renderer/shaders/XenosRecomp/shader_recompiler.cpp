@@ -812,9 +812,9 @@ void ShaderRecompiler::recompile(const AluInstruction& instr)
         }
         if (leeDestino)
         {
-            copiaCoemision = fmt::format("coemision{}", out.size());
+            copiaCoemision = "coemision";
             indent();
-            println("float4 {} = r{};", copiaCoemision, instr.vectorDest);
+            println("coemision = r{};", instr.vectorDest);
         }
     }
 
@@ -1892,6 +1892,10 @@ void ShaderRecompiler::recompile(const uint8_t* shaderData, const std::string_vi
     out += "\tint aL = 0;\n";
     out += "\tbool p0 = false;\n";
     out += "\tfloat ps = 0.0;\n";
+    // XDroid360: the co-issue copy (see copiaCoemision), declared once here: a declaration with an initializer
+    // inside one of the control flow switch's cases is an error for DXC when a later case label jumps past it,
+    // and the shader was left out of the library (14 of Dragon Age II's pixel shaders).
+    out += "\tfloat4 coemision = 0.0;\n";
     if (isPixelShader)
     {
 #ifdef UNLEASHED_RECOMP
