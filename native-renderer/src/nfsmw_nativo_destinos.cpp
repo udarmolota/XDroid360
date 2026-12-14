@@ -134,11 +134,14 @@ REXCVAR_DEFINE_INT32(xdroid360_borrado_d3d_vertices, 0, "NFSMW",
                      "vertices' depth always");
 REXCVAR_DEFINE_INT32(xdroid360_borrado_d3d_color, 1, "NFSMW",
                      "XDroid360: whether D3D's depth-mode clears also clear the 8-bit color targets at the same "
-                     "EDRAM base and width. 0 = never, 1 = always, 2 = only when the clear value is 0. The value "
-                     "is read with alpha in its low byte: Dragon Age clears its 160x160 portrait and minimap "
-                     "board with depth 1.0 (FFFFFF00), which has to come out as transparent white for the map to "
-                     "show through the position layer")
-    .range(0, 2);
+                     "EDRAM base and width. 0 = never, 1 = always, 2 = only when the clear value is 0, 3 = as 1 "
+                     "but not a target whose last write was a D3D Clear with its color in the vertices, with "
+                     "nothing drawn since (Dragon Age II clears its distortion offsets to neutral grey that way "
+                     "and then the scene's depth at the same EDRAM base: turned white, they shifted the whole "
+                     "scene and mirrored its bottom). The value is read with alpha in its low byte: Dragon Age "
+                     "clears its 160x160 portrait and minimap board with depth 1.0 (FFFFFF00), which has to come "
+                     "out as transparent white for the map to show through the position layer")
+    .range(0, 3);
 REXCVAR_DEFINE_BOOL(xdroid360_volcado_dibujos, false, "NFSMW",
                     "XDroid360 (tests only), with nfsmw_volcado: the index of the dumped frame gets one line per "
                     "draw (shaders, primitive, color mask, color targets, resolved textures sampled, whether it "
@@ -826,6 +829,10 @@ struct EstadoDestino {
   uint64_t valor_borrado = 0;     // color empaquetado, o profundidad+stencil
   uint64_t dibujos_al_borrar = 0; // global draw counter at that moment
   uint32_t alto_usado = 0;        // the largest y1 the game has resolved from this render target
+  // xdroid360_borrado_d3d_color = 3: the last write was a D3D Clear with the color in its vertices, at this
+  // global draw count (nothing drawn since while the count is unchanged).
+  bool borrado_vertices = false;
+  uint64_t dibujos_borrado_vertices = 0;
 };
 
 // Readback of a small resolved texture (nfsmw_nativo_leer_resueltas_texels):
@@ -3596,12 +3603,20 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
      */
     uint32_t colores = 0;
     const int32_t modo_color = REXCVAR_GET(xdroid360_borrado_d3d_color);
-    if ((modo_color == 1 || (modo_color == 2 && reg.rb_depth_clear == 0)) && Grabar()) {
+    if ((modo_color == 1 || modo_color == 3 || (modo_color == 2 && reg.rb_depth_clear == 0)) && Grabar()) {
+      const uint64_t dibujados = dibujos_ ? dibujos_->Dibujados() : 0;
       for (auto& [clave, imagen] : destinos_) {
         const uint32_t formato = uint32_t(clave >> 16) & 0xF;
         if (uint32_t(clave >> 20) != base || (formato != 0 && formato != 1) || imagen.imagen == VK_NULL_HANDLE ||
             !cubre(uint32_t(clave & 0xFFFF))) {
           continue;
+        }
+        if (modo_color == 3) {
+          const auto e = estado_destino_.find(&imagen);
+          if (e != estado_destino_.end() && e->second.borrado_vertices &&
+              e->second.dibujos_borrado_vertices == dibujados) {
+            continue;  // just cleared from the vertices: that color stands
+          }
         }
         Preparar(imagen);
         AntesDeEscribirColor(imagen);
@@ -3634,6 +3649,14 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
                   modo_color);
     }
     return true;
+  }
+
+  // xdroid360_borrado_d3d_color = 3: this color target now holds a vertex Clear's color, as of the current
+  // global draw count.
+  void MarcarBorradoVertices(const Imagen& imagen) {
+    auto& e = estado_destino_[&imagen];
+    e.borrado_vertices = true;
+    e.dibujos_borrado_vertices = dibujos_ ? dibujos_->Dibujados() : 0;
   }
 
   // A depth of 0..1 as 24 bits. In double: 1.0f * 16777215 + 0.5 rounds up to 2^24 in single precision,
@@ -3684,6 +3707,7 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
       dfn_.vkCmdClearColorImage(comandos_trabajo_, destino->imagen, VK_IMAGE_LAYOUT_GENERAL, &valor, 1,
                                 &kRangoColor);
       OlvidarBorrado(*destino);
+      MarcarBorradoVertices(*destino);
       ++colores;
       if (REXCVAR_GET(xdroid360_alias_edram)) {
         // The other formats' images of the same EDRAM memory (float values: a normalized format clamps them).
@@ -3701,6 +3725,7 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
           dfn_.vkCmdClearColorImage(comandos_trabajo_, imagen.imagen, VK_IMAGE_LAYOUT_GENERAL, &valor, 1,
                                     &kRangoColor);
           OlvidarBorrado(imagen);
+          MarcarBorradoVertices(imagen);
           ++colores;
         }
       }
