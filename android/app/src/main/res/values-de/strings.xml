@@ -11,4 +11,8 @@
     <string name="achievement_open">Noch nicht freigeschaltet</string>
     <string name="achievement_done">Freigeschaltet am %1$s</string>
     <string name="achievement_state_locked">Offen</string>
+    <string name="game_menu_title">Menü</string>
+    <string name="game_menu_continue">Weiter</string>
+    <string name="game_menu_exit">Spiel beenden</string>
+    <string name="game_menu_exit_note">Das Spiel wird geschlossen und der Launcher öffnet sich. Nicht gespeicherter Fortschritt geht verloren.</string>
 </resources>

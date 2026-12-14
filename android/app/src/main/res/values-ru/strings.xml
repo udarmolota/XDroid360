@@ -326,4 +326,8 @@
     <string name="achievement_open">Ещё не получено</string>
     <string name="achievement_done">Получено: %1$s</string>
     <string name="achievement_state_locked">Не получено</string>
+    <string name="game_menu_title">Меню</string>
+    <string name="game_menu_continue">Продолжить</string>
+    <string name="game_menu_exit">Выйти из игры</string>
+    <string name="game_menu_exit_note">Игра закроется, откроется лаунчер. Всё, что не сохранено, пропадёт.</string>
 </resources>

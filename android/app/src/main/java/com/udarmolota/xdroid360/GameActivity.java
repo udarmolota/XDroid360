@@ -167,6 +167,7 @@ public class GameActivity extends SDLActivity {
             pad = new VirtualPadView(this, current != null ? current.id : null);
             pad.setVibrateOnTouch(current != null && current.vibrateOnTouch);
             pad.setControlMode(current != null && Instance.CONTROLS_TOUCH.equals(current.controlMode));
+            pad.setMenuListener(this::showGameMenu);
             mLayout.addView(pad, new android.view.ViewGroup.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
             setUpPerfOverlay();
@@ -215,7 +216,67 @@ public class GameActivity extends SDLActivity {
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
         if (pad != null && fromGamepad(event.getSource())) pad.setGamepadInUse(true);
+        // A gamepad's Guide (Xbox / Home) button opens the game menu; Xbox 360 games never see it.
+        if (event.getKeyCode() == android.view.KeyEvent.KEYCODE_BUTTON_MODE) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_UP && !event.isCanceled()) showGameMenu();
+            return true;
+        }
         return super.dispatchKeyEvent(event);
+    }
+
+    // The game menu: the on-screen pad's MENU element (three dots) and a gamepad's Guide button open it.
+    // (Not the system Back: SDL's surface takes it as a keyboard key before the activity sees it.)
+    private android.app.Dialog gameMenuDialog;
+
+    /** Continue, or Exit game: the game ends for good and the launcher opens again. */
+    void showGameMenu() {
+        runOnUiThread(() -> {
+            if (gameMenuDialog != null || cheatsDialog != null || achievementsDialog != null
+                    || isFinishing() || isDestroyed()) {
+                return;
+            }
+            final android.content.Context ui = GamePanel.themed(this);
+            final float dp = getResources().getDisplayMetrics().density;
+            final int pad = Math.round(16 * dp);
+            final android.widget.LinearLayout column = new android.widget.LinearLayout(ui);
+            column.setOrientation(android.widget.LinearLayout.VERTICAL);
+            column.setPadding(pad, Math.round(4 * dp), pad, Math.round(12 * dp));
+
+            android.widget.TextView resume = GamePanel.button(ui, getString(R.string.game_menu_continue), false);
+            resume.setOnClickListener(v -> {
+                if (gameMenuDialog != null) gameMenuDialog.dismiss();
+            });
+            android.widget.TextView exit = GamePanel.button(ui, getString(R.string.game_menu_exit), false);
+            exit.setOnClickListener(v -> exitGame());
+            android.widget.LinearLayout.LayoutParams first = new android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            first.topMargin = Math.round(12 * dp);
+            column.addView(resume, first);
+            android.widget.LinearLayout.LayoutParams second = new android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            second.topMargin = Math.round(12 * dp);
+            column.addView(exit, second);
+            column.addView(GamePanel.note(ui, getString(R.string.game_menu_exit_note)));
+
+            gameMenuDialog = GamePanel.create(this, R.string.game_menu_title, column, () -> {
+                gameMenuDialog = null;
+                hideSystemBars();
+            });
+            gameMenuDialog.show();
+        });
+    }
+
+    /**
+     * Ends the game. A recompiled game can't be unloaded and started again in the same process, so the
+     * process goes: the launcher is asked for first, and Android starts it again in a new process.
+     */
+    private void exitGame() {
+        Log.i(TAG, "Exit game from the game menu");
+        android.content.Intent launcher = new android.content.Intent(this, LauncherActivity.class)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(launcher);
+        finishAndRemoveTask();
+        Runtime.getRuntime().exit(0);
     }
 
     @Override

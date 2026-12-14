@@ -334,4 +334,8 @@
     <string name="achievement_open">Not unlocked yet</string>
     <string name="achievement_done">Unlocked on %1$s</string>
     <string name="achievement_state_locked">Locked</string>
+    <string name="game_menu_title">Menu</string>
+    <string name="game_menu_continue">Continue</string>
+    <string name="game_menu_exit">Exit game</string>
+    <string name="game_menu_exit_note">The game closes and the launcher opens. Progress since your last save is lost.</string>
 </resources>
