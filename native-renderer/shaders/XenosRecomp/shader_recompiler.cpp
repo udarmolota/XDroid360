@@ -468,6 +468,14 @@ void ShaderRecompiler::recompile(const AluInstruction& instr)
         cerrarPredicado();
     const size_t marcaPredicado = out.size();
 
+    // XDroid360: co-issue. The vector and the scalar half of one ALU instruction both read the registers as
+    // they were before the instruction (Xenia: spirv_shader_translator_alu.cc computes both results, then
+    // stores them). Here the vector write is printed first, so a scalar source that is the vector
+    // destination would read the new value. Such a register is copied before the vector write, and the
+    // scalar operands read the copy (Dragon Age II's dress shader: a DP4 into r7.z and LOG of r7.z in one
+    // instruction turned its specular mask into 0..4).
+    std::string copiaCoemision;
+
     enum
     {
         VECTOR_0,
@@ -547,7 +555,11 @@ void ShaderRecompiler::recompile(const AluInstruction& instr)
 
             if (select)
             {
-                regFormatted = fmt::format("r{}", reg);
+                const bool escalar = operand == SCALAR_0 || operand == SCALAR_1 || operand == SCALAR_CONSTANT_1;
+                if (escalar && !copiaCoemision.empty() && reg == instr.vectorDest)
+                    regFormatted = copiaCoemision;
+                else
+                    regFormatted = fmt::format("r{}", reg);
             }
             else
             {
@@ -777,6 +789,34 @@ void ShaderRecompiler::recompile(const AluInstruction& instr)
     uint32_t vectorWriteMask = instr.vectorWriteMask;
     if (instr.exportData)
         vectorWriteMask &= ~instr.scalarWriteMask;
+
+    // XDroid360: co-issue (see copiaCoemision). Which temporary the scalar half reads: src3 for its own
+    // operands, and for the constant forms (MULSC/ADDSC/SUBSC) the register encoded in the opcode bit,
+    // src3Select and the swizzle, as op(SCALAR_CONSTANT_1) decodes it.
+    if (vectorWriteMask != 0 && exportRegister.empty() && instr.scalarOpcode != AluScalarOpcode::RetainPrev)
+    {
+        bool leeDestino = instr.src3Select && (instr.src3Register & 0x3F) == instr.vectorDest;
+        switch (instr.scalarOpcode)
+        {
+        case AluScalarOpcode::Mulsc0:
+        case AluScalarOpcode::Mulsc1:
+        case AluScalarOpcode::Addsc0:
+        case AluScalarOpcode::Addsc1:
+        case AluScalarOpcode::Subsc0:
+        case AluScalarOpcode::Subsc1:
+            leeDestino = ((uint32_t(instr.scalarOpcode) & 1) | (instr.src3Select << 1) | (instr.src3Swizzle & 0x3C)) ==
+                instr.vectorDest;
+            break;
+        default:
+            break;
+        }
+        if (leeDestino)
+        {
+            copiaCoemision = fmt::format("coemision{}", out.size());
+            indent();
+            println("float4 {} = r{};", copiaCoemision, instr.vectorDest);
+        }
+    }
 
     if (vectorWriteMask != 0)
     {
