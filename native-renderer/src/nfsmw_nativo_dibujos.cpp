@@ -82,13 +82,17 @@ static const uint32_t kSpirvResplandorSuave[1] = {0};
 #include <atomic>
 #include <cmath>
 #include <condition_variable>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <mutex>
 #include <new>
 #include <thread>
 #include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 #include <fstream>
 #include <set>
 #include <string>
@@ -145,6 +149,20 @@ static const uint32_t kSpirvResplandorSuave[1] = {0};
  * default: shipping without that line would silently lose the improvement. Three cvars were found in
  * that state; one of them was worth 2 ms and had been inactive for six builds.
  */
+// XDroid360 diagnostic (Dragon Age II's flicker): for the draws of these pixel shaders, what changes from one
+// frame to the next. With the camera still, a static material's constants and textures stay the same; a value
+// that changes for a frame and comes back is a flash, and the line names it.
+REXCVAR_DEFINE_STRING(xdroid360_diag_cambios_ps, "", "NFSMW",
+                      "XDroid360: PS numbers (n of the library, comma-separated) whose draws are compared with the "
+                      "same draw of the previous frame (key: PS, VS, t0, vertex count, color mask). A changed PS "
+                      "constant or texture, or a draw back after missing frames, gets a line (50 per 10 s), and a "
+                      "summary every 10 s. At a key's first sight and after a change (3 times per key) its PS constants "
+                      "and textures are printed in full ('completo' lines). Empty = off");
+
+REXCVAR_DEFINE_INT32(xdroid360_diag_cambios_registros, 40, "NFSMW",
+                     "XDroid360: how many PS constant registers (c0 up) the 'completo' lines of "
+                     "xdroid360_diag_cambios_ps print; registers that are all zero are left out");
+
 REXCVAR_DEFINE_BOOL(nfsmw_nativo_mosaico_rapido, true, "NFSMW",
                     "Renderizador nativo (24/09, build 167): desenmosaicado de texturas de 16 en 16 bytes con el "
                     "calculo de la fila hecho una vez. Los primeros 2000 niveles se comprueban contra el de siempre "
@@ -2214,6 +2232,32 @@ class DibujosVulkanImpl final : public DibujosVulkan {
       return false;
     }
     diag_encuadre_ = false;
+    diag_cambios_ = false;
+    {
+      const std::string& lista = REXCVAR_GET(xdroid360_diag_cambios_ps);
+      if (!lista.empty() && p.ps) {
+        if (lista != diag_cambios_texto_) {
+          diag_cambios_texto_ = lista;
+          diag_cambios_ps_.clear();
+          uint32_t numero = 0;
+          bool hay = false;
+          for (char c : lista + ",") {
+            if (c >= '0' && c <= '9') {
+              numero = numero * 10 + uint32_t(c - '0');
+              hay = true;
+            } else if (hay) {
+              diag_cambios_ps_.insert(numero);
+              numero = 0;
+              hay = false;
+            }
+          }
+        }
+        diag_cambios_ = diag_cambios_ps_.count(p.ps->numero) != 0;
+        if (diag_cambios_) {
+          diag_tex_.clear();
+        }
+      }
+    }
     if (p.ps && diag_encuadre_cuenta_ < 24) {
       const std::string& lista = REXCVAR_GET(xdroid360_volcado_ps);
       size_t inicio = 0;
@@ -2945,6 +2989,9 @@ class DibujosVulkanImpl final : public DibujosVulkan {
         compartidas[48 + sampler.registro] = cache.sampler;
         EscribirInvTamano(compartidas, sampler.registro, cache.ancho, cache.alto);
         ++samplers_cache_;
+        if (diag_cambios_) {
+          DiagAnotarTextura(sampler.registro, fetch, cache.ranura);
+        }
         continue;
       }
       uint32_t ranura_textura = 0;
@@ -3000,6 +3047,9 @@ class DibujosVulkanImpl final : public DibujosVulkan {
       }
       compartidas[monton * 16 + sampler.registro] = ranura_textura;
       compartidas[48 + sampler.registro] = ranura_sampler;
+      if (diag_cambios_) {
+        DiagAnotarTextura(sampler.registro, fetch, ranura_textura);
+      }
       EscribirInvTamano(compartidas, sampler.registro, ancho_host, alto_host);
       cache.fotograma = fotograma_;
       cache.generacion = generacion_texturas_;
@@ -4013,6 +4063,9 @@ class DibujosVulkanImpl final : public DibujosVulkan {
     if (cronometrar_) {
       ++sub_muestras_;
       InformeSubetapas();
+    }
+    if (diag_cambios_ && ps) {
+      DiagCambiosPs(p, r, bytes_ps, cuenta);
     }
     ++dibujados_;
     ++dibujos_en_pase_;  // to know at which position of the pass the sky ends up emitted
@@ -7723,6 +7776,199 @@ class DibujosVulkanImpl final : public DibujosVulkan {
       if (copias_parar_ && !HayCopiasSinTomar()) {
         return;  // stop, nothing pending
       }
+    }
+  }
+
+  // xdroid360_diag_cambios_ps: this draw against the same draw (key) of the previous frame. Out of line, like
+  // CopiaComposicionTratada, so Dibujar's control flow stays the PGO profile's.
+  [[gnu::noinline]] void DiagCambiosPs(const PeticionDibujo& p, const uint32_t* r, uint32_t bytes_ps,
+                                       uint32_t cuenta) noexcept {
+    const uint32_t t0 = diag_tex_.empty() ? 0 : diag_tex_.front().direccion;
+    const uint32_t mascara = r[0x2104];
+    uint64_t clave = 1469598103934665603ull;
+    for (const uint64_t v : {uint64_t(p.ps->numero), uint64_t(p.vs->numero), uint64_t(t0), uint64_t(cuenta),
+                             uint64_t(mascara)}) {
+      clave = (clave ^ v) * 1099511628211ull;
+    }
+    // Instances of one prop share all of the above: the n-th draw of it in the frame is told apart by n, so
+    // with a stable draw order each instance keeps its own record.
+    if (diag_orden_fotograma_ != fotograma_) {
+      diag_orden_fotograma_ = fotograma_;
+      diag_orden_.clear();
+      DiagVaciar();  // the lines of the previous frame reach the file
+    }
+    const uint32_t instancia = diag_orden_[clave]++;
+    clave = (clave ^ (uint64_t(instancia) + 1)) * 1099511628211ull;
+    const uint32_t palabras = bytes_ps / 4;
+    DiagRegistro& reg = diag_registros_[clave];
+    const bool nuevo = reg.fotograma == 0;
+    if (reg.fotograma == fotograma_) {
+      return;  // cannot happen with the instance in the key, kept as a guard
+    }
+    const auto linea = [&](const std::string& texto) {
+      if (diag_lineas_ < 50) {
+        ++diag_lineas_;
+        DiagEscribir(fmt::format("[nativo] cambio PS n{} VS n{} t0 {:08X} cuenta {} mascara {:04X}, fotograma {}: {}",
+                                 p.ps->numero, p.vs->numero, t0, cuenta, mascara, fotograma_, texto));
+      }
+    };
+    const uint32_t* k = r + kRegConstantesPs;
+    const uint64_t cambios_antes = diag_cambios_constantes_ + diag_cambios_texturas_;
+    if (!nuevo) {
+      if (reg.fotograma + 1 < fotograma_) {
+        ++diag_vueltas_;
+        linea(fmt::format("vuelve tras {} fotogramas sin dibujarse", fotograma_ - reg.fotograma - 1));
+      }
+      if (reg.ps.size() == palabras && std::memcmp(reg.ps.data(), k, bytes_ps) != 0) {
+        ++diag_cambios_constantes_;
+        uint32_t primero = UINT32_MAX, cuantos = 0;
+        for (uint32_t c = 0; c < palabras / 4; ++c) {
+          if (std::memcmp(reg.ps.data() + c * 4, k + c * 4, 16) != 0) {
+            primero = std::min(primero, c);
+            ++cuantos;
+          }
+        }
+        const bool vuelta = reg.ps_anterior.size() == palabras &&
+                            std::memcmp(reg.ps_anterior.data(), k, bytes_ps) == 0;
+        if (vuelta) {
+          ++diag_destellos_;
+        }
+        const float* a = reinterpret_cast<const float*>(reg.ps.data() + primero * 4);
+        const float* n = reinterpret_cast<const float*>(k + primero * 4);
+        linea(fmt::format("instancia {}: {} registros de constantes PS distintos, el primero c{}: ({:.4g}, {:.4g}, {:.4g}, {:.4g}) -> "
+                          "({:.4g}, {:.4g}, {:.4g}, {:.4g}){}",
+                          instancia, cuantos, primero, a[0], a[1], a[2], a[3], n[0], n[1], n[2], n[3],
+                          vuelta ? "; IGUAL QUE DOS FOTOGRAMAS ANTES (destello)" : ""));
+      }
+      const size_t n_tex = std::max(reg.tex.size(), diag_tex_.size());
+      for (size_t i = 0; i < n_tex; ++i) {
+        const DiagTextura antes = i < reg.tex.size() ? reg.tex[i] : DiagTextura{};
+        const DiagTextura ahora = i < diag_tex_.size() ? diag_tex_[i] : DiagTextura{};
+        // Not the descriptor slot: a resolved texture (the shadow map) alternates slots by design.
+        if (antes.registro == ahora.registro && antes.direccion == ahora.direccion &&
+            antes.formato == ahora.formato && antes.fetch == ahora.fetch) {
+          continue;
+        }
+        ++diag_cambios_texturas_;
+        linea(fmt::format("textura t{}: {:08X} formato {} ranura {} -> t{}: {:08X} formato {} ranura {}",
+                          antes.registro, antes.direccion, antes.formato, antes.ranura, ahora.registro,
+                          ahora.direccion, ahora.formato, ahora.ranura));
+        break;
+      }
+    }
+    const bool cambio = !nuevo && diag_cambios_constantes_ + diag_cambios_texturas_ != cambios_antes;
+    if ((nuevo || cambio) && reg.impresiones < 3 && diag_impresiones_ < 400) {
+      ++reg.impresiones;
+      ++diag_impresiones_;
+      DiagCambiosCompleto(p, k, palabras, t0, cuenta, mascara, nuevo, instancia);
+    }
+    reg.ps_anterior.swap(reg.ps);
+    reg.ps.assign(k, k + palabras);
+    reg.tex = diag_tex_;
+    reg.fotograma = fotograma_;
+    const auto ahora = std::chrono::steady_clock::now();
+    if (diag_informe_ == std::chrono::steady_clock::time_point{}) {
+      diag_informe_ = ahora;
+    } else if (ahora - diag_informe_ >= std::chrono::seconds(10)) {
+      DiagEscribir(fmt::format("[nativo] cambios por dibujo (PS {}), ultimos 10 s: {} claves; {} cambios de constantes "
+                               "PS ({} destellos que vuelven al valor de dos fotogramas antes), {} de texturas, {} "
+                               "dibujos que vuelven tras faltar; {} lineas",
+                               diag_cambios_texto_, diag_registros_.size(), diag_cambios_constantes_, diag_destellos_,
+                               diag_cambios_texturas_, diag_vueltas_, diag_lineas_));
+      DiagVaciar();
+      diag_informe_ = ahora;
+      diag_lineas_ = diag_cambios_constantes_ = diag_destellos_ = diag_cambios_texturas_ = diag_vueltas_ = 0;
+      if (diag_registros_.size() > 20000) {
+        diag_registros_.clear();  // a long session: start over rather than grow
+      }
+    }
+  }
+
+  // xdroid360_diag_cambios_ps: a sampler of this draw, from either path (the per-register cache included).
+  void DiagAnotarTextura(uint32_t registro, const uint32_t* fetch, uint32_t ranura) {
+    DiagTextura t{registro, ((fetch[1] >> 12) << 12) & 0x1FFFFFFF, fetch[1] & 0x3F, ranura};
+    std::memcpy(t.fetch.data(), fetch, sizeof(t.fetch));
+    diag_tex_.push_back(t);
+  }
+
+  // xdroid360_diag_cambios_ps: everything a draw of the list gets, at a key's first sight and when it changes (3
+  // times per key at most), so two launches can be compared line by line: the PS constants the draw uploads (the
+  // literals the translator bakes are not among them), and per sampler the fetch constant and a fingerprint of
+  // the guest bytes of its base level.
+  [[gnu::noinline]] void DiagCambiosCompleto(const PeticionDibujo& p, const uint32_t* k, uint32_t palabras, uint32_t t0,
+                                             uint32_t cuenta, uint32_t mascara, bool nuevo,
+                                             uint32_t instancia) noexcept {
+    const std::string cabeza = fmt::format("[nativo] completo PS n{} VS n{} t0 {:08X} cuenta {} mascara {:04X} "
+                                           "instancia {}, fotograma {} ({})",
+                                           p.ps->numero, p.vs->numero, t0, cuenta, mascara, instancia, fotograma_,
+                                           nuevo ? "primera vez" : "tras un cambio");
+    const float* v = reinterpret_cast<const float*>(k);
+    const uint32_t registros =
+        std::min<uint32_t>(palabras / 4, uint32_t(std::max(REXCVAR_GET(xdroid360_diag_cambios_registros), 0)));
+    std::string texto;
+    uint32_t en_linea = 0;
+    for (uint32_t i = 0; i < registros; ++i) {
+      if (k[i * 4] == 0 && k[i * 4 + 1] == 0 && k[i * 4 + 2] == 0 && k[i * 4 + 3] == 0) {
+        continue;
+      }
+      {
+        texto += fmt::format(" c{} ({:.5g}, {:.5g}, {:.5g}, {:.5g})", i, v[i * 4], v[i * 4 + 1], v[i * 4 + 2],
+                             v[i * 4 + 3]);
+      }
+      if (++en_linea == 4 || i + 1 == registros) {
+        DiagEscribir(fmt::format("{}:{}", cabeza, texto));
+        texto.clear();
+        en_linea = 0;
+      }
+    }
+    if (!texto.empty()) {
+      DiagEscribir(fmt::format("{}:{}", cabeza, texto));
+    }
+    for (const DiagTextura& t : diag_tex_) {
+      const uint32_t* f = t.fetch.data();
+      const uint32_t ancho = (f[2] & 0x1FFF) + 1;
+      const uint32_t alto = ((f[2] >> 13) & 0x1FFF) + 1;
+      uint64_t huella = 0;
+      uint64_t bytes = 0;
+      FormatoTextura tf;
+      if (t.direccion != 0 && FormatoTexturaDe(t.formato, tf) && tf.bloque > 0) {
+        const uint32_t bloques_y = (alto + tf.bloque - 1) / tf.bloque;
+        const uint32_t pitch_bloques = std::max<uint32_t>((((f[0] >> 22) & 0x1FF) << 5) / tf.bloque, 1);
+        bytes = uint64_t((pitch_bloques + 31) & ~uint32_t(31)) * tf.bytes * ((bloques_y + 31) & ~uint32_t(31));
+        bytes = std::min<uint64_t>(bytes, 16u << 20);
+        if (uint64_t(t.direccion) + bytes <= kMemoriaFisica) {
+          huella = XXH3_64bits(memoria_->TranslatePhysical(t.direccion), size_t(bytes));
+        }
+      }
+      DiagEscribir(fmt::format("{}: t{} {:08X} {}x{} formato {} ranura {} fetch {:08X} {:08X} {:08X} {:08X} {:08X} "
+                               "{:08X} huella {:016X} de {} bytes",
+                               cabeza, t.registro, t.direccion, ancho, alto, t.formato, t.ranura, f[0], f[1], f[2],
+                               f[3], f[4], f[5], huella, bytes));
+    }
+    DiagVaciar();
+  }
+
+  // xdroid360_diag_cambios_ps: each line goes to logcat and to <user data>/diag_cambios.txt (started over at the
+  // first line of a run). Some phones (ColorOS) drop a process's logcat lines over a quota, and the first-sight
+  // burst is exactly what gets dropped; the file keeps everything.
+  void DiagEscribir(const std::string& linea) {
+    REXLOG_INFO("{}", linea);
+    if (!diag_fichero_ && !diag_fichero_fallo_) {
+      const std::filesystem::path ruta = rex::filesystem::GetExecutableFolder() / "diag_cambios.txt";
+      diag_fichero_ = std::fopen(ruta.string().c_str(), "w");
+      diag_fichero_fallo_ = diag_fichero_ == nullptr;
+      if (diag_fichero_fallo_) {
+        REXLOG_WARN("[nativo] cambios por dibujo: no se pudo crear {}", ruta.string());
+      }
+    }
+    if (diag_fichero_) {
+      std::fputs(linea.c_str(), diag_fichero_);
+      std::fputc('\n', diag_fichero_);
+    }
+  }
+  void DiagVaciar() {
+    if (diag_fichero_) {
+      std::fflush(diag_fichero_);
     }
   }
 
@@ -12732,6 +12978,33 @@ class DibujosVulkanImpl final : public DibujosVulkan {
   bool subida_coherente_ = false;
   uint64_t epoca_subida_ = 0;
   uint64_t fotograma_ = 0;
+  // xdroid360_diag_cambios_ps (DiagCambiosPs).
+  struct DiagTextura {
+    uint32_t registro = UINT32_MAX;
+    uint32_t direccion = 0;
+    uint32_t formato = 0;
+    uint32_t ranura = 0;
+    std::array<uint32_t, 6> fetch{};
+  };
+  struct DiagRegistro {
+    uint64_t fotograma = 0;
+    std::vector<uint32_t> ps, ps_anterior;
+    std::vector<DiagTextura> tex;
+    uint32_t impresiones = 0;  // full prints of this key (DiagCambiosCompleto)
+  };
+  bool diag_cambios_ = false;
+  std::string diag_cambios_texto_;
+  std::unordered_set<uint32_t> diag_cambios_ps_;
+  std::vector<DiagTextura> diag_tex_;
+  std::unordered_map<uint64_t, DiagRegistro> diag_registros_;
+  std::chrono::steady_clock::time_point diag_informe_{};
+  uint32_t diag_lineas_ = 0;
+  uint64_t diag_cambios_constantes_ = 0, diag_destellos_ = 0, diag_cambios_texturas_ = 0, diag_vueltas_ = 0;
+  uint32_t diag_impresiones_ = 0;  // full prints in the whole run (capped)
+  std::unordered_map<uint64_t, uint32_t> diag_orden_;  // draws of each key so far in this frame (instance)
+  uint64_t diag_orden_fotograma_ = UINT64_MAX;
+  std::FILE* diag_fichero_ = nullptr;  // never closed: the process ends with the game, and lines are flushed
+  bool diag_fichero_fallo_ = false;
   // Fast untiling and its guard (see LeerNivel).
   static constexpr uint32_t kNivelesAComprobar = 200;  // it used to be 2000
   static constexpr uint32_t kComprobarUnaDeCada = 64;   // after the first ones, by sampling
