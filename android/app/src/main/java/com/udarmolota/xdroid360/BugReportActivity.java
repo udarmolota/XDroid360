@@ -75,7 +75,7 @@ public class BugReportActivity extends AppCompatActivity {
         chooseRow = instances.size() + builds.size() > 1;
         List<String> names = new ArrayList<>();
         if (chooseRow) names.add(getString(R.string.bug_report_pick_game));
-        for (Instance i : instances) names.add(i.name + " — " + i.buildLabel());
+        for (Instance i : instances) names.add(i.name + " — " + i.cardLabel(this));
         for (BuildJob j : builds) names.add(j.name + " — " + getString(R.string.bug_report_build_failed));
         instance = findViewById(R.id.instance);
         ArrayAdapter<String> a = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, names);
