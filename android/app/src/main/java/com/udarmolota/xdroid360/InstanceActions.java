@@ -204,7 +204,9 @@ final class InstanceActions {
     }
 
     static String savesFileName(Instance instance) {
-        String game = Instance.DAO_TITLE_ID.equals(instance.titleId()) ? "DAO" : instance.titleId();
+        String t = instance.titleId();
+        String game = Instance.DAO_TITLE_ID.equals(t) ? "DAO" : Instance.DA2_TITLE_ID.equals(t) ? "DA2"
+                : Instance.SOD_TITLE_ID.equals(t) ? "SoD" : Instance.ME1_TITLE_ID.equals(t) ? "ME1" : t;
         return game + "-saves-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(new java.util.Date()) + ".zip";
     }
 
