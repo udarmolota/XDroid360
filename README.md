@@ -11,7 +11,7 @@ draws their graphics directly with Vulkan.
 > app or is stored here.
 
 > [!WARNING]
-> **XDroid360 is in alpha (0.1.3).** It is developed on a **Snapdragon flagship**, and players run it
+> **XDroid360 is in beta (0.1.5).** It is developed on a **Snapdragon flagship**, and players run it
 > on Mali phones too. Back up your saves before you play (the **Export** tab at the bottom does
 > that).
 
@@ -61,8 +61,8 @@ settings. Until then it runs the old version.
 |---|---|---|
 | **Dragon Age: Origins** | the Xbox 360 disc image (`.iso`, or a `.zip` with it): the English/Italian/Spanish edition, disc 1 of the Ultimate Edition, the Russian (*Начало*), the German or the French edition. Then, from the **Import** tab: your DLC packages and Title Update 6 or 7 | playable; frame rate limit 30, 60 or none. DLC such as Warden's Keep and The Stone Prisoner just need importing; **Awakening** and the later campaigns need Title Update 7 too |
 | **State of Decay** | a `.zip` with the game's `584111E8` folder (the Xbox Live Arcade game as a console stores it). Either build of the base game: version 6, the package `000D0000/83B728DD…`, or the original version 2, `575B340E…`. The base game alone is enough; an archive that also has the DLC **Breakdown** and **Lifeline** and Title Update 6 works as it is (with version 6, the game is then built with the title update's code, which those modes need) | playable at 30 or 60 fps. The DLC get installed; playing them hasn't been checked yet |
-| **Dragon Age II** | the Xbox 360 disc image (`.iso`, or a `.zip` with it): the European edition (English, French, German, Spanish, Italian, Polish, Russian text) | new: plays with the Xenia renderer, at 30, 60 or above; saves from a PC copy work. Expect some graphics glitches while its engine hooks are still being mapped |
-| **Mass Effect** | the Xbox 360 disc image (`.iso`, or a `.zip` with it): for now **one edition only**: the English/Spanish disc with `default.xex` version 0.0.0.5 | new in 0.1.3: plays with the native renderer only, at 30 fps for now; the first install is long (see above) |
+| **Dragon Age II** | the Xbox 360 disc image (`.iso`, or a `.zip` with it): the European edition (English, French, German, Spanish, Italian, Polish, Russian text) | new in 0.1.5: plays with the native renderer (Xenia stays one tap away), at 30, 60 or above; saves from a PC copy work. Expect some graphics glitches; now and then characters load as black silhouettes, and restarting the game helps |
+| **Mass Effect** | the Xbox 360 disc image (`.iso`, or a `.zip` with it): for now **one edition only**: the English/Spanish disc with `default.xex` version 0.0.0.5 | playable with the native renderer only, at 30 or 60 fps; the DLC *Bring Down the Sky* and *Pinnacle Station* from the **Import** tab; the first install is long (see above) |
 
 ### Supported editions
 
@@ -92,8 +92,13 @@ launcher (or the edition's name) helps add it.
   settings
 - ✔️ **Update game**: rebuilds a game for a new launcher version, keeping its files, saves and settings;
   the game asks for it when the launcher brings a newer version
-- ✔️ **DLC and title updates** for *Dragon Age: Origins* from the **Import** tab
-- ✔️ **Game settings**: frame rate limit, game language, texture quality and renderer, for each game
+- ✔️ **DLC and title updates** for *Dragon Age: Origins*, and DLC for *Mass Effect*, from the **Import** tab
+- ✔️ **Game settings**: frame rate limit, game language, texture quality, renderer and low-latency sound,
+  for each game
+- ✔️ **Game menu**: the ⋮ button next to **V** (or a gamepad's Guide button) to continue or exit the game
+- ✔️ **Gyroscope aim** for *Mass Effect* and *State of Decay*: hold the aim button and turn the phone
+- ✔️ **Games on an SD card**, and **shortcuts**: on the home screen, in the app icon's long-press menu,
+  and for frontends such as ES-DE, Beacon and Lumen
 - ✔️ **On-screen controls with an editor**: move the buttons and sticks; every installed game keeps its
   own layout. Physical gamepads (Bluetooth or USB) work too
 - ✔️ **Import / Export**: saves and the on-screen gamepad layout, to a `.zip` or a small file, for
@@ -133,7 +138,7 @@ and [ValDroid](https://github.com/udarmolota/ValDroid). A few honest notes:
 | Adreno 8xx (Snapdragon 8 Elite) | tested on a Galaxy S25 Ultra |
 | Adreno 7xx (Snapdragon 8 Gen 1 / 8+ Gen 1 / 8 Gen 2) | works, confirmed by players and tested on an ROG Phone 6 |
 | Adreno 6xx | works from Adreno 640 (Snapdragon 855): *State of Decay* at about 20 fps on a Galaxy S10e. Snapdragon 845 (Adreno 630) and older on their stock driver: no picture on the native renderer |
-| Mali | newer Mali (G57, G77, G610/G615, G7xx) works: *Dragon Age: Origins* and *Mass Effect* play even on budget Mali-G57 phones; 0.1.3 fixes State of Decay's pink and black patches. Older Mali (G51, G52, G71, G72, G76: Helio G85, G90T, G95…) can't run the native renderer |
+| Mali | newer Mali (G57, G77, G610/G615, G7xx) works: *Dragon Age: Origins* and *Mass Effect* play even on budget Mali-G57 phones; 0.1.3 fixes State of Decay's pink and black patches, and from 0.1.5 the textures stay compressed (ETC2) on Mali, which saves a lot of memory. Older Mali (G51, G52, G71, G72, G76: Helio G85, G90T, G95…) can't run the native renderer |
 | Xclipse | works: *State of Decay* at 20–30 fps on a Galaxy S24+ (Exynos 2400) |
 | PowerVR | untested |
 
@@ -154,7 +159,7 @@ Decay* needs a fast one.
 | Game | Budget (Mali-G57, e.g. Dimensity 6100+, Helio G99) | Mid-range (Mali-G615, Dimensity 7300 / 8300) | Flagship (Snapdragon 8 Gen 2 and newer) |
 |---|---|---|---|
 | *Dragon Age: Origins* | playable | about 60 fps | 60 fps |
-| *Mass Effect* | playable, with some stutters (30 fps for now) | — | smooth (30 fps for now) |
+| *Mass Effect* | playable, with some stutters | — | smooth |
 | *State of Decay* | under 10 fps | 18–55 fps | 40–57 fps (Snapdragon 8 Elite) |
 
 *Mass Effect*'s first install needs the most memory and time (30–60 minutes).
@@ -204,13 +209,14 @@ add a short description of what happened, and send. The logs are attached for yo
   [Gen8 build](https://github.com/StevenMXZ/Adreno-Tools-Drivers): the Adreno Vulkan driver
 - [SDL 3](https://github.com/libsdl-org/SDL), [FFmpeg](https://github.com/has207/FFmpeg) (XMA audio),
   [liblinkernsbypass](https://github.com/bylaws/liblinkernsbypass)
+- [etcpak](https://github.com/wolfpld/etcpak) by Bartosz Taudul: ETC2 textures on GPUs without BC (Mali)
 - [Zomdroid](https://github.com/udarmolota/zomdroid), [RimDroid](https://github.com/udarmolota/RimDroid)
   and [ValDroid](https://github.com/udarmolota/ValDroid): the launchers XDroid360 grew out of
 
 All components and their licences: [NOTICE.md](NOTICE.md). XDroid360's own code is MIT (`LICENSE`).
 The native renderer in [`native-renderer/`](native-renderer) is GPL-3.0: it comes from
 [nfsmw-android](https://github.com/codepdbh/nfsmw-android) by codepdbh (after nfsmw-nx by
-StevensND, NFSMW-Recompiled by madelrandel-blip and NFSMW-Recompiled-Mobile by victorgbd). Both
+StevensND, NFSMW-Recompiled by madelrandel-blip and NFSMW-Recompiled-Mobile by victorgbd). The
 games' libraries link it, so those libraries and the APK are GPL-3.0 as a whole.
 
 ### Source code
@@ -218,7 +224,7 @@ games' libraries link it, so those libraries and the APK are GPL-3.0 as a whole.
 Everything in the APK is built from public sources: this repository at the release's tag (the
 launcher, the native renderer, and the on-phone toolchain in [`toolchain/`](toolchain)), the
 [DAORecomp fork](https://github.com/udarmolota/Dragon-Age-Origins-Recomp-Android),
-[SoDRecomp](https://github.com/udarmolota/SoDRecomp) and [ME1Recomp](https://github.com/udarmolota/ME1Recomp). The recompiler the launcher runs,
+[SoDRecomp](https://github.com/udarmolota/SoDRecomp), [ME1Recomp](https://github.com/udarmolota/ME1Recomp) and [DA2Recomp](https://github.com/udarmolota/DA2Recomp). The recompiler the launcher runs,
 `libxenonrecomp.so`, is GPL-2.0-or-later as a whole (its disassembler comes from GNU binutils);
 its exact source is [XenonRecomp](https://github.com/hedge-dev/XenonRecomp/tree/ddd128bcca99fe8bfbb99bea583c972351fa6ace)
 at `ddd128b`, patched by
