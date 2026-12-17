@@ -3716,15 +3716,13 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
         color.float32[2] = float((reg.rb_depth_clear >> 8) & 0xFF) * (1.0f / 255.0f);
         color.float32[1] = float((reg.rb_depth_clear >> 16) & 0xFF) * (1.0f / 255.0f);
         color.float32[0] = float((reg.rb_depth_clear >> 24) & 0xFF) * (1.0f / 255.0f);
-#if defined(XDROID360_DA2_PORTRAITS)
-        // DA2 clears colour itself this way, with the D3DCOLOR as the value: FF000000, opaque black
-        // (its splash screen and its scene), came out red. With the 24 low bits 0 the top byte is the
-        // alpha; a depth clear never has this value (0.996 in the 24-bit depth, stencil 0).
+        // DAO and DA2 clear colour this way too, with the D3DCOLOR as the value: FF000000, opaque black
+        // (their first frame, DA2's splash screen and scene), came out red. With the 24 low bits 0 the
+        // top byte is the alpha; a depth clear never has this value (0.996 in the 24-bit depth, stencil 0).
         if (reg.rb_depth_clear == 0xFF000000u) {
           color.float32[0] = 0.0f;
           color.float32[3] = 1.0f;
         }
-#endif
         MarcarGpu(kGpuBorrados);
         AntesDeTransferir();
         dfn_.vkCmdClearColorImage(comandos_trabajo_, imagen.imagen, VK_IMAGE_LAYOUT_GENERAL, &color, 1,
