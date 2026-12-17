@@ -223,22 +223,28 @@ final class Instance {
     /**
      * The frame rate cap the game will run at ([video] frame_rate, 0 = no limit): the game's own
      * setting (Dragon Age's in-game Graphics tab writes the same key), else its default: 30 for
-     * State of Decay, and for Dragon Age 60, or 30 on a GPU short of an Adreno 8xx (what its first
-     * start writes, GameActivity.applyWeakGpuDefaults). State of Decay runs at 30 or 60 only: its
-     * runtime clamps no limit (0) and anything above 60 to 60, so that is what is reported.
+     * State of Decay and Mass Effect, and for Dragon Age 60, or 30 on a GPU short of an Adreno 8xx
+     * (what its first start writes, GameActivity.applyWeakGpuDefaults). State of Decay and Mass
+     * Effect run at 30 or 60 only: their runtime clamps no limit (0) and anything above 60 to 60, so
+     * that is what is reported.
      */
     int frameRateCap() {
         String v = XeniaConfig.get(config(), "video", "frame_rate");
         if (v != null) {
             try {
                 int fps = Integer.parseInt(v);
-                if (SOD_TITLE_ID.equals(titleId()) && (fps <= 0 || fps > 60)) return 60;
+                if (frameRateCapUpTo60() && (fps <= 0 || fps > 60)) return 60;
                 return fps;
             } catch (NumberFormatException ignored) {
             }
         }
-        if (SOD_TITLE_ID.equals(titleId())) return 30;
+        if (frameRateCapUpTo60()) return 30;
         return GameActivity.gpuModel().startsWith("Adreno8") ? 60 : 30;
+    }
+
+    /** State of Decay and Mass Effect (ME1's runtime is SoD's): no limit and above 60 run at 60. */
+    boolean frameRateCapUpTo60() {
+        return SOD_TITLE_ID.equals(titleId()) || ME1_TITLE_ID.equals(titleId());
     }
 
     /**

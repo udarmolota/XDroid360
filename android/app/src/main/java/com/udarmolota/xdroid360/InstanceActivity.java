@@ -160,13 +160,13 @@ public class InstanceActivity extends AppCompatActivity {
      * once, never at start: the game's own Graphics settings keep the same value, so neither side
      * overrides the other. Any other rate the game was set to leaves no button checked. A package
      * with its own frame rate option (options.frame_rate, applied at every start) keeps that one.
-     * State of Decay offers 30 and 60 only: unlimited, its menus run at hundreds of fps and flicker.
+     * State of Decay and Mass Effect offer 30 and 60 only: their runtime (ME1's is SoD's) clamps no
+     * limit to 60, since unlimited, the menus run at hundreds of fps and flicker.
      */
     private void bindFrameRateCap() {
         if (instance.option("frame_rate") != null) return;
         findViewById(R.id.fps_cap_card).setVisibility(View.VISIBLE);
-        findViewById(R.id.fps_cap_off).setVisibility(
-                Instance.SOD_TITLE_ID.equals(instance.titleId()) ? View.GONE : View.VISIBLE);
+        findViewById(R.id.fps_cap_off).setVisibility(instance.frameRateCapUpTo60() ? View.GONE : View.VISIBLE);
         android.widget.RadioGroup group = findViewById(R.id.fps_cap);
         int[] ids = { R.id.fps_cap_30, R.id.fps_cap_60, R.id.fps_cap_off };
         int[] rates = { 30, 60, 0 };
