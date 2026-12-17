@@ -1984,6 +1984,9 @@ static_assert(std::has_unique_object_representations_v<RegistroPipeline>,
               "RegistroPipeline se guarda en disco byte a byte: sin relleno implicito");
 
 struct Textura {
+#if defined(XDROID360_DA2_PORTRAITS)
+  uint64_t da2_fallback_revision = 0;
+#endif
   ImagenNativa imagen;
   uint32_t capas = 1;  // 6 for cubemaps
   uint32_t fondo = 0;  // slices of 3D textures; 0 for the rest
@@ -3025,6 +3028,9 @@ class DibujosVulkanImpl final : public DibujosVulkan {
         }
         bool muestreo_puntual = false;
         PrepararTextura(fetch, ranura_textura, monton, bytes_texturas, muestreo_puntual, valido_hasta,
+#if defined(XDROID360_DA2_PORTRAITS)
+                        ps->numero, sampler.registro,
+#endif
                         ancho_host, alto_host);
         ranura_sampler = RanuraSampler(fetch, muestreo_puntual);
         por_fetch.fotograma = fotograma_;
@@ -7783,7 +7789,14 @@ class DibujosVulkanImpl final : public DibujosVulkan {
   // CopiaComposicionTratada, so Dibujar's control flow stays the PGO profile's.
   [[gnu::noinline]] void DiagCambiosPs(const PeticionDibujo& p, const uint32_t* r, uint32_t bytes_ps,
                                        uint32_t cuenta) noexcept {
+#if defined(XDROID360_DA2_PORTRAITS)
+    // Some DA2 materials enumerate the environment map (t10) before the diffuse texture.
+    const auto diffuse = std::find_if(diag_tex_.begin(), diag_tex_.end(),
+                                      [](const DiagTextura& t) { return t.registro == 0; });
+    const uint32_t t0 = diffuse == diag_tex_.end() ? 0 : diffuse->direccion;
+#else
     const uint32_t t0 = diag_tex_.empty() ? 0 : diag_tex_.front().direccion;
+#endif
     const uint32_t mascara = r[0x2104];
     uint64_t clave = 1469598103934665603ull;
     for (const uint64_t v : {uint64_t(p.ps->numero), uint64_t(p.vs->numero), uint64_t(t0), uint64_t(cuenta),
@@ -9118,6 +9131,9 @@ class DibujosVulkanImpl final : public DibujosVulkan {
   // with its data already prepared. Base level of 2D textures and cubemaps.
   void PrepararTextura(const uint32_t* f, uint32_t& ranura, uint32_t& monton,
                        VkDeviceSize& bytes_subida, bool& muestreo_puntual, uint64_t& valido_hasta,
+#if defined(XDROID360_DA2_PORTRAITS)
+                       uint32_t ps_number, uint32_t sampler_slot,
+#endif
                        uint32_t& ancho_host_out, uint32_t& alto_host_out) {
     ranura = 0;
     monton = 0;
@@ -9144,8 +9160,25 @@ class DibujosVulkanImpl final : public DibujosVulkan {
     const uint32_t signos = (f[0] >> 2) & 0xFF;
     const uint32_t swizzle = (f[3] >> 1) & 0xFFF;
     const uint32_t base = (f[1] >> 12) << 12;
+#if defined(XDROID360_DA2_PORTRAITS)
+    uint64_t fallback_revision = 0;
+#endif
     if (!cubo && !volumen) {
+#if defined(XDROID360_DA2_PORTRAITS)
+      const ImagenNativa* resuelta = contexto_->TexturaResuelta(base & 0x1FFFFFFF);
+      const uint32_t ui_size = f[2] & 0x3ffffffu;
+      const bool ui_fetch = ui_size == (91u << 13 | 91u) || ui_size == (255u << 13 | 435u);
+      if (resuelta && (ui_fetch || (resuelta->alto == 92 && (resuelta->ancho == 92 || resuelta->ancho == 96)) ||
+                       (resuelta->alto == 256 && resuelta->ancho == 436))) {
+        fallback_revision = contexto_->Da2PortraitFallback(base & 0x1FFFFFFF, f, ps_number, sampler_slot);
+        if (fallback_revision) {
+          resuelta = nullptr;
+        }
+      }
+      if (resuelta) {
+#else
       if (const ImagenNativa* resuelta = contexto_->TexturaResuelta(base & 0x1FFFFFFF)) {
+#endif
         AnotarSignosTextura(signos, f[1] & 0x3F, dimension, kSignosResuelta);
         // Without this the shadows flicker.
         // With nfsmw_nativo_inv_tamano_tex the shader takes 1/size from the shared constants, and this path
@@ -9433,6 +9466,16 @@ class DibujosVulkanImpl final : public DibujosVulkan {
 
     AnotarSignosTextura(signos, formato, dimension, camino_signos);
     Textura& textura = texturas_[clave];
+#if defined(XDROID360_DA2_PORTRAITS)
+    if (fallback_revision && textura.da2_fallback_revision != fallback_revision) {
+      // A C3 image may predate the portrait. Force a full check on its first reuse.
+      textura.da2_fallback_revision = fallback_revision;
+      textura.fotograma = UINT64_MAX;
+      textura.siguiente = 0;
+      textura.intervalo = 1;
+      textura.muestra_valida = false;
+    }
+#endif
     if (textura.imagen.imagen == VK_NULL_HANDLE) {
       // BC in Vulkan: the size is in whole blocks.
       const uint32_t ancho_host = tf.bloque > 1 ? (ancho + 3) & ~uint32_t(3) : ancho;

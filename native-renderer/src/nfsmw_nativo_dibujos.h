@@ -132,6 +132,11 @@ class ContextoDestinos {
   virtual ImagenNativa* DestinoProfundidad(uint32_t base, uint32_t formato, uint32_t pitch) = 0;
   // Texture resolved by C2 at that physical address, or nullptr.
   virtual const ImagenNativa* TexturaResuelta(uint32_t direccion) = 0;
+#if defined(XDROID360_DA2_PORTRAITS)
+  // Nonzero means use guest memory and refresh any older regular texture for this allocation.
+  virtual uint64_t Da2PortraitFallback(uint32_t address, const uint32_t* fetch,
+                                       uint32_t ps, uint32_t slot) = 0;
+#endif
   // xdroid360_tamano_por_fetch: a reader's fetch constant declares that resolved texture smaller than its image.
   virtual void TamanoMuestreado(uint32_t direccion, uint32_t ancho, uint32_t alto) {
     (void)direccion, (void)ancho, (void)alto;

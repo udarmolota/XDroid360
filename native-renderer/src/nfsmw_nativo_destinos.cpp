@@ -71,6 +71,12 @@ extern "C" void RexSwitchPerfTiron(uint64_t inicio, uint64_t fin);
 #include <unordered_set>
 #include <vector>
 
+#if defined(XDROID360_DA2_PORTRAITS)
+extern "C" uint32_t Da2PhysicalPageGeneration(uint32_t physical);
+REXCVAR_DEFINE_BOOL(xdroid360_da2_portraits, true, "NFSMW",
+                    "DA2: validate party portrait resolves before binding recycled UI memory")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+#endif
 REXCVAR_DEFINE_STRING(nfsmw_consultas_oclusion, "auto", "NFSMW",
                      "Consultas Vulkan: auto evita oclusiones en Mali Android; off las evita en todas las GPU; on las permite")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
@@ -790,6 +796,12 @@ VkClearColorValue ColorDiagnostico(uint32_t base, uint32_t formato, uint32_t pit
 using Imagen = ImagenNativa;  // preparada = already in GENERAL and cleared
 
 struct Resuelta {
+#if defined(XDROID360_DA2_PORTRAITS)
+  uint32_t portrait_serial = 0;
+  bool da2_thumbnail = false;
+  uint32_t portrait_generation = 0;
+  bool portrait_released = false;
+#endif
   Imagen imagen;
   uint32_t formato_guest = 0;
   bool intercambio_rb = false;
@@ -854,6 +866,10 @@ struct LecturaPendiente {
   uint32_t pitch;         // RB_COPY_DEST_PITCH
   uint32_t alto_destino;
   uint32_t info;          // RB_COPY_DEST_INFO
+#if defined(XDROID360_DA2_PORTRAITS)
+  uint32_t da2_serial = 0;
+  uint32_t da2_generation = 0;
+#endif
 };
 
 // Output slots with nfsmw_nativo_salida_sin_espera (without it, only slot 0 is used).
@@ -1106,6 +1122,10 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
                 ranuras_.size());
     salida_sin_espera_ = REXCVAR_GET(nfsmw_nativo_salida_sin_espera);
     invalidar_cada_copia_ = REXCVAR_GET(nfsmw_nativo_invalidar_texturas_cada_copia);
+#if defined(XDROID360_DA2_PORTRAITS)
+    da2_portraits_ = REXCVAR_GET(xdroid360_da2_portraits);
+    REXLOG_INFO("[DA2 portrait] guard={}", da2_portraits_);
+#endif
     REXLOG_INFO("[nativo] C2: caches de texturas tiradas en cada copia (nfsmw_nativo_invalidar_texturas_cada_copia) = {}",
                 invalidar_cada_copia_ ? "SI" : "no");
     REXLOG_INFO("[nativo] C2: salida sin esperar a la anterior (nfsmw_nativo_salida_sin_espera) = {}",
@@ -1687,9 +1707,33 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
                 ? ancho_copia
                 : pitch_destino;
         uint32_t ancho_resuelta = ancho_imagen, alto_resuelta = alto_destino;
+#if defined(XDROID360_DA2_PORTRAITS)
+        // Standalone UI allocations, not bands of a previous render target. The
+        // save writer locks 436x256 RGBA8 (448 texels per tiled row, 0x70000 bytes).
+        const bool ui_origin = da2_portraits_ && x0 == 0 && y0 == 0 &&
+                               formato_destino == 6 && formato_copia == kFormatoColor;
+        const bool portrait = ui_origin && pitch_destino == 96 && alto_destino == 92;
+        const bool thumbnail = ui_origin && pitch_destino == 448 && alto_destino == 256;
+        if (portrait || thumbnail) {
+          ancho_resuelta = portrait ? 92 : 436;
+        } else
+#endif
         if (log2_bytes_copia == 2) {  // UnirTesela counts 4 bytes per texel
           UnirTesela(base, pitch_destino, formato_copia, dy, ancho_resuelta, alto_resuelta);
         }
+#if defined(XDROID360_DA2_PORTRAITS)
+        // Identify the producer BEFORE applying a size learned from a previous reader.
+        const uint32_t address = base & 0x1FFFFFFF;
+        const bool da2_ui = portrait || thumbnail;
+        const uint32_t generation = da2_ui ? Da2PhysicalPageGeneration(address) : 0;
+        if (da2_ui) {
+          // Ignore every earlier reader, including a smaller view of the same allocation.
+          tamano_fetch_.erase(address);
+        } else if (da2_portraits_ && tamano_fetch_.count(address)) {
+          const auto old = resueltas_.find(address);
+          if (old != resueltas_.end() && old->second.portrait_serial) tamano_fetch_.erase(address);
+        }
+#endif
         // xdroid360_tamano_por_fetch: the size the readers declare, if smaller (the copy is clipped to it).
         if (REXCVAR_GET(xdroid360_tamano_por_fetch) && dx == 0 && dy == 0) {
           const auto t = tamano_fetch_.find(base & 0x1FFFFFFF);
@@ -1703,6 +1747,24 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
                                    (info_destino >> 24) & 0x1, formato_copia);
         base_resuelta = base & 0x1FFFFFFF;
         if (resuelta) {
+#if defined(XDROID360_DA2_PORTRAITS)
+          if (da2_ui) {
+            resuelta->da2_thumbnail = thumbnail;
+            resuelta->portrait_serial = ++da2_serial_;
+            resuelta->portrait_generation = generation;
+            resuelta->portrait_released = false;
+            if (dibujos_) dibujos_->InvalidarTexturas();
+            if (da2_serial_ <= 32) {
+              REXLOG_INFO("[DA2 portrait] resolve #{} frame={} base={:08X} gen={} pitch={} image={}x{} draws={}",
+                          da2_serial_, presentados_, address, generation, pitch_destino, ancho_resuelta,
+                          alto_resuelta, dibujos_antes);
+            }
+          } else if (resuelta->portrait_serial) {
+            resuelta->portrait_serial = 0;
+            resuelta->da2_thumbnail = false;
+            if (dibujos_) dibujos_->InvalidarTexturas();
+          }
+#endif
           AnotarCopia(base & 0x1FFFFFFF, pitch_destino, alto_destino, dibujos_antes);
           if (compuesta_hay_ || compuesta_caducada_ != 0) {  // nfsmw_nativo_compuesta_perezosa
             CompuestaAntesDeEscribirTextura(base & 0x1FFFFFFF, x0 == 0 && y0 == 0 &&
@@ -1753,6 +1815,10 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
       // are color: vkCmdBlitImage with a linear filter on a depth target is not valid and brings the process
       // down. Mismatches of a few pixels (320x184 -> 320x180) are still cropped as always.
       const bool encoger = blit_ != nullptr && cabe_ancho && cabe_alto && !codificar_7e3 &&
+#if defined(XDROID360_DA2_PORTRAITS)
+                           // A padded resolve rectangle must not scale the 92x92 viewport.
+                           !(resuelta->portrait_serial && !resuelta->da2_thumbnail) &&
+#endif
                            destino_render->formato == kFormatoColor &&
                            resuelta->imagen.formato == kFormatoColor &&
                            (pedido_ancho * 4 >= cabe_ancho * 5 || pedido_alto * 4 >= cabe_alto * 5);
@@ -1799,6 +1865,9 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
          */
         // Not with codificar_7e3: both images are half floats, but the texture holds another encoding.
         if (entero_color && borrar_color && ResolverSinCopia() && !codificar_7e3 && !limitar_7e3 &&
+#if defined(XDROID360_DA2_PORTRAITS)
+            !resuelta->portrait_serial &&
+#endif
             REXCVAR_GET(nfsmw_nativo_intercambiar_color)) {
           // With x0 = y0 = 0 the tiling offset is 0, so the address is the base as is.
           if (IntercambiarConResuelta(*destino_render, *resuelta, reg.rb_copy_dest_base & 0x1FFFFFFF)) {
@@ -1924,6 +1993,14 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
     if (((control >> 9) & 0x1) && borrar_profundidad_) {
       BorrarProfundidad(reg, pitch);
     }
+#if defined(XDROID360_DA2_PORTRAITS)
+    // Submit after the clear. Complete the readback before a subsequent guest
+    // fence can let the save writer lock this texture, even without another swap.
+    if (resuelta && resuelta->portrait_serial && !lecturas_pendientes_.empty() &&
+        lecturas_pendientes_.back().da2_serial == resuelta->portrait_serial) {
+      return EnviarTrabajo(true);
+    }
+#endif
     return true;
   }
 
@@ -2846,6 +2923,9 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
   // From Copiar's 1 to 1 path: true if the copy is deferred (not recorded now).
   bool AplazarCompuesta(uint32_t direccion, Imagen& destino, const Resuelta& resuelta, const VkImageCopy& copia,
                         uint32_t origen) {
+#if defined(XDROID360_DA2_PORTRAITS)
+    if (resuelta.portrait_serial) return false;
+#endif
     if (compuesta_hay_ || REXCVAR_GET(nfsmw_nativo_diag_resueltas) || REXCVAR_GET(nfsmw_nativo_intercambiar_color)) {
       return false;
     }
@@ -3486,6 +3566,13 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
           }
           const uint32_t* f = r + 0x4800u + uint32_t(s.registro) * 6;
           const uint32_t base = ((f[1] >> 12) << 12) & 0x1FFFFFFF;
+#if defined(XDROID360_DA2_PORTRAITS)
+          // Capture the request even on a sampler cache hit. An address in the resolve
+          // inventory is only a candidate, not proof of which image was bound.
+          texturas += fmt::format(" fetch{}={:08X}/{}x{}/fmt{}/pitch{}", s.registro, base,
+                                  (f[2] & 8191) + 1, ((f[2] >> 13) & 8191) + 1,
+                                  f[1] & 63, ((f[0] >> 22) & 511) * 32);
+#endif
           if (resueltas_.count(base)) {
             // With the fetch constant's words 0 and 3 (sign and clamp modes; swizzle, exponent adjust, filters).
             texturas += fmt::format(" t{}={:08X}(f0 {:08X} f3 {:08X})", s.registro, base, f[0], f[3]);
@@ -3629,6 +3716,15 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
         color.float32[2] = float((reg.rb_depth_clear >> 8) & 0xFF) * (1.0f / 255.0f);
         color.float32[1] = float((reg.rb_depth_clear >> 16) & 0xFF) * (1.0f / 255.0f);
         color.float32[0] = float((reg.rb_depth_clear >> 24) & 0xFF) * (1.0f / 255.0f);
+#if defined(XDROID360_DA2_PORTRAITS)
+        // DA2 clears colour itself this way, with the D3DCOLOR as the value: FF000000, opaque black
+        // (its splash screen and its scene), came out red. With the 24 low bits 0 the top byte is the
+        // alpha; a depth clear never has this value (0.996 in the 24-bit depth, stencil 0).
+        if (reg.rb_depth_clear == 0xFF000000u) {
+          color.float32[0] = 0.0f;
+          color.float32[3] = 1.0f;
+        }
+#endif
         MarcarGpu(kGpuBorrados);
         AntesDeTransferir();
         dfn_.vkCmdClearColorImage(comandos_trabajo_, imagen.imagen, VK_IMAGE_LAYOUT_GENERAL, &color, 1,
@@ -3638,6 +3734,14 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
       }
     }
     ++borrados_d3d_;
+#if defined(XDROID360_DA2_PORTRAITS)
+    if (volcado_activo_ && REXCVAR_GET(xdroid360_volcado_dibujos)) {
+      volcado_indice_ += fmt::format("    borrado de profundidad de D3D: base {:03X} pitch {}{} valor {:08X}: {} imagenes "
+                                     "de profundidad y {} de color\n",
+                                     base, pitch_borrado, msaa_4x ? " MSAA 4x" : "", reg.rb_depth_clear,
+                                     pitches.size(), colores);
+    }
+#endif
     // Each new kind of clear once (base, pitch, MSAA, value, what it reached): what decides which images a
     // clear should reach.
     const uint64_t tipo_borrado = (uint64_t(base) << 52) | (uint64_t(pitch_borrado) << 38) |
@@ -3730,6 +3834,38 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
         }
       }
     }
+#if defined(XDROID360_DA2_PORTRAITS)
+    // DA2's character record clears transparent black at pitch 400 before
+    // drawing the model into the 800x800 RGBA8 target at EDRAM tile 0x400.
+    // The 4x depth clear covers both pitches. Mirror only the matching color
+    // clear, once per command, even when all four MRT write masks are set.
+    // Preparar initializes a new target to zero on its first use.
+    if (pitch == 400 && colores && (r[kColorMask] & 0xFFFF) == 0xFFFF &&
+        z_siempre && z == 1.0f && color[0] == 0.0f && color[1] == 0.0f &&
+        color[2] == 0.0f && color[3] == 0.0f) {
+      const auto it = destinos_.find(ClaveDestino(0x400, 0, 800));
+      if (it != destinos_.end() && it->second.imagen != VK_NULL_HANDLE &&
+          it->second.ancho == 800 && it->second.alto == 800 && Grabar()) {
+        Imagen& preview = it->second;
+        Preparar(preview);
+        AntesDeEscribirColor(preview);
+        RotarFrontalAntesDeBorrar(preview);
+        preview.contenido_invalido = false;
+        const VkClearColorValue transparent{};
+        MarcarGpu(kGpuBorrados);
+        AntesDeTransferir();
+        dfn_.vkCmdClearColorImage(comandos_trabajo_, preview.imagen, VK_IMAGE_LAYOUT_GENERAL,
+                                  &transparent, 1, &kRangoColor);
+        OlvidarBorrado(preview);
+        MarcarBorradoVertices(preview);
+        ++colores;
+        if (da2_preview_clears_++ < 4) {
+          REXLOG_INFO("[DA2 UI] preview clear 400 -> 800x800 base=400 frame={} surface={:08X} rt0={:08X}",
+                      presentados_, r[kSurfaceInfo], r[kColorInfo[0]]);
+        }
+      }
+    }
+#endif
     bool profundidad = false;
     if (z_siempre) {
       RegistrosCopia reg;
@@ -4032,6 +4168,62 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
     return imagen;
   }
 
+#if defined(XDROID360_DA2_PORTRAITS)
+  uint64_t Da2PortraitFallback(uint32_t address, const uint32_t* f, uint32_t ps, uint32_t slot) override {
+    if (!da2_portraits_) return 0;
+    auto it = resueltas_.find(address);
+    if (it == resueltas_.end()) return 0;
+    Resuelta& image = it->second;
+    const uint32_t width = (f[2] & 0x1FFF) + 1, height = ((f[2] >> 13) & 0x1FFF) + 1;
+    const uint32_t format = f[1] & 63, pitch = ((f[0] >> 22) & 511) * 32;
+    const uint32_t generation = Da2PhysicalPageGeneration(address);
+    const bool portrait_view = width == 92 && height == 92 && pitch == 96;
+    const bool save_view = width == 436 && height == 256 && pitch == 448;
+    if (!image.portrait_serial) {
+      // Conversely, an old larger surface must not supply a newly allocated icon.
+      if ((!portrait_view && !save_view) || (format != 6 && format != 50)) return 0;
+      if (image.imagen.ancho == width && image.imagen.alto == height && image.formato_guest == 6) return 0;
+      if (da2_warnings_.size() < 64 && da2_warnings_.insert((1ull << 63) | address).second) {
+        REXLOG_WARN("[DA2 UI] rejected stale {}x{} at {:08X} for {}x{} PS n{} t{}",
+                    image.imagen.ancho, image.imagen.alto, address, width, height, ps, slot);
+      }
+      return (uint64_t(UINT32_MAX) << 32) | generation;
+    }
+    // Save slots are loaded by the CPU into the same buffer. Read from tiled
+    // memory after writeback, so an older GPU image cannot mask the selected slot.
+    if (image.da2_thumbnail && save_view) {
+      return (uint64_t(image.portrait_serial) << 32) | generation;
+    }
+    const bool released = image.portrait_generation != generation;
+    // A 92-wide portrait occupies three 32-texel tiles. A different view may coexist
+    // with the HUD, so bypass it for this fetch only. Never destroy an in-flight image here.
+    if (!image.da2_thumbnail && !released && (width == 92 || width == 96) && height == 92 && pitch == 96 &&
+        (format == 6 || format == 50)) {
+      return 0;
+    }
+    if (released && !image.portrait_released) {
+      tamano_fetch_.erase(address);
+      image.portrait_released = true;
+      if (dibujos_) dibujos_->InvalidarTexturas();
+    }
+    if (volcado_activo_ && REXCVAR_GET(xdroid360_volcado_dibujos)) {
+      volcado_indice_ += fmt::format("[DA2 portrait] bypass PS n{} t{} base={:08X} gen={}->{} fetch={}x{}\n",
+                                    ps, slot, address, image.portrait_generation, generation, width, height);
+    }
+    if (da2_warnings_.size() < 64) {
+      const uint64_t key = (uint64_t(address >> 12) << 44) | (uint64_t(released) << 43) |
+                           (uint64_t(format) << 37) | (uint64_t(pitch >> 5) << 28) | (f[2] & 0x3FFFFFF);
+      if (da2_warnings_.insert(key).second) {
+        REXLOG_WARN("[DA2 portrait] guest fallback frame={} PS n{} t{} base={:08X} resolve #{} {}x{} fmt={} "
+                    "fetch={}x{} fmt={} pitch={} gen={}->{} reason={}",
+                    presentados_, ps, slot, address, image.portrait_serial, image.imagen.ancho,
+                    image.imagen.alto, image.formato_guest, width, height, format, pitch,
+                    image.portrait_generation, generation, released ? "released" : "incompatible");
+      }
+    }
+    return (uint64_t(image.portrait_serial) << 32) | generation;
+  }
+#endif
   void TamanoMuestreado(uint32_t direccion, uint32_t ancho, uint32_t alto) override {
     const uint64_t valor = uint64_t(ancho) | (uint64_t(alto) << 32);
     auto [it, nueva] = tamano_fetch_.try_emplace(direccion, valor);
@@ -4599,6 +4791,9 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
   // Defers the copy if it is 1:1, covers the whole texture from the target's corner, and that address is
   // read only by the Swap.
   bool AplazarCopiaFrontal(uint32_t direccion, Imagen& destino, const Resuelta& resuelta, const VkImageCopy& copia) {
+#if defined(XDROID360_DA2_PORTRAITS)
+    if (resuelta.portrait_serial) return false;
+#endif
     if (frontal_apagado_ || !REXCVAR_GET(nfsmw_nativo_frontal_perezoso) || REXCVAR_GET(nfsmw_nativo_diag_resueltas)) {
       return false;
     }
@@ -5224,6 +5419,11 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
         dibujos_->OlvidarImagen(it->second.imagen.imagen);
       }
       Destruir(it->second.imagen);
+#if defined(XDROID360_DA2_PORTRAITS)
+      if (it->second.portrait_serial && !(formato == 6 && (ancho == 92 || ancho == 96) && alto == 92)) {
+        tamano_fetch_.erase(base);
+      }
+#endif
       resueltas_.erase(it);
       // The image at that address no longer exists, so no render target owes it anything.
       if (!prestadas_.empty()) {
@@ -6864,7 +7064,13 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
 
   void LeerResuelta(const RegistrosCopia& reg, const Resuelta& resuelta, int32_t x0, int32_t y0,
                     uint32_t dx, uint32_t dy, uint32_t ancho, uint32_t alto) {
+#if defined(XDROID360_DA2_PORTRAITS)
+    // These rare copies are consumed by the CPU. Never raise the per-frame scene limit.
+    const bool ui = resuelta.portrait_serial != 0;
+    const int32_t maximo = ui ? 436 * 256 : REXCVAR_GET(nfsmw_nativo_leer_resueltas_texels);
+#else
     const int32_t maximo = REXCVAR_GET(nfsmw_nativo_leer_resueltas_texels);
+#endif
     if (maximo <= 0 || uint64_t(ancho) * alto > uint64_t(maximo) ||
         resuelta.imagen.formato != kFormatoColor) {
       return;
@@ -6876,7 +7082,11 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
     destino.ancho = ancho;
     destino.alto = alto;
     const uint64_t cada = uint64_t(std::max(REXCVAR_GET(nfsmw_nativo_lecturas_cada), 1));
+#if defined(XDROID360_DA2_PORTRAITS)
+    if (destino.copias++ % cada != 0 && !ui) {
+#else
     if (destino.copias++ % cada != 0) {
+#endif
       ++destino.saltadas;  // exposure changes slowly: the guest keeps the previous one
       return;
     }
@@ -6928,6 +7138,13 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
     lecturas_pendientes_.push_back({&lectura, reg.rb_copy_dest_base, x0, y0, ancho, alto,
                                     reg.rb_copy_dest_pitch & 0x3FFF,
                                     (reg.rb_copy_dest_pitch >> 16) & 0x3FFF, reg.rb_copy_dest_info});
+#if defined(XDROID360_DA2_PORTRAITS)
+    if (ui) {
+      auto& read = lecturas_pendientes_.back();
+      read.da2_serial = resuelta.portrait_serial;
+      read.da2_generation = resuelta.portrait_generation;
+    }
+#endif
     if (lecturas_hechas_++ == 0) {
       REXLOG_INFO("[nativo] C2: lectura de vuelta de texturas resueltas de hasta {} texels (la "
                   "primera: {:08X}, {}x{})",
@@ -6973,6 +7190,21 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
         rango.size = VK_WHOLE_SIZE;
         dfn_.vkInvalidateMappedMemoryRanges(device_, 1, &rango);
       }
+#if defined(XDROID360_DA2_PORTRAITS)
+      if (p.da2_serial) {
+        if (Da2PhysicalPageGeneration(p.base) != p.da2_generation) {
+          REXLOG_WARN("[DA2 UI] discarded released readback #{}, base={:08X}", p.da2_serial, p.base);
+          continue;
+        }
+        if (p.da2_serial <= 64 || p.pitch == 448) {
+          const auto* pixels = reinterpret_cast<const uint32_t*>(lectura.datos);
+          const size_t count = size_t(p.ancho) * p.alto;
+          const auto nonblack = std::count_if(pixels, pixels + count, [](uint32_t c) { return c & 0xffffffu; });
+          REXLOG_INFO("[DA2 UI] readback #{} base={:08X} {}x{} pitch={} nonblack={}/{} info={:08X}",
+                      p.da2_serial, p.base, p.ancho, p.alto, p.pitch, nonblack, count, p.info);
+        }
+      }
+#endif
       EscribirTexelsEnGuest(memoria_->TranslatePhysical(0), lectura.datos, p.base, p.x0, p.y0, p.ancho, p.alto,
                             p.pitch, p.alto_destino, p.info);
     }
@@ -7320,6 +7552,12 @@ class DestinosVulkan final : public DestinosNativos, public ContextoDestinos {
   // xdroid360_alias_edram: by EDRAM base and pitch, the key in destinos_ of the image last bound for drawing.
   std::unordered_map<uint64_t, uint64_t> ultimo_dibujado_;
   std::unordered_map<uint32_t, Resuelta> resueltas_;
+#if defined(XDROID360_DA2_PORTRAITS)
+  bool da2_portraits_ = false;
+  uint32_t da2_serial_ = 0;
+  uint32_t da2_preview_clears_ = 0;
+  std::unordered_set<uint64_t> da2_warnings_;
+#endif
   // xdroid360_tamano_por_fetch: address -> width | height << 32 that its readers declare.
   std::unordered_map<uint32_t, uint64_t> tamano_fetch_;
   // XDroid360: UnirTesela.

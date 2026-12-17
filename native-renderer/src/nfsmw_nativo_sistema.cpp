@@ -2484,6 +2484,39 @@ class SistemaGraficoNativo final : public rex::system::IGraphicsSystem {
     if (omitidos_por_clase_.size() < 1024 || omitidos_por_clase_.count(clave)) {
       ++omitidos_por_clase_[clave];
     }
+#if defined(XDROID360_DA2_PORTRAITS)
+    // The point/rectangle batches exhaust the generic log budget before combat.
+    if ((tipo == 4 || tipo == 6) && cuenta >= 12 && da2_missing_meshes_.size() < 32) {
+      const uint32_t diffuse = Registro(kRegFetchPrimero + 1) & 0x1FFFF000;
+      const uint64_t mesh = (uint64_t(diffuse) << 32) | (uint64_t(tipo) << 16) | cuenta;
+      if (da2_missing_meshes_.insert(mesh).second) {
+        REXLOG_WARN("[DA2 mesh] skipped swap={} type={} count={} indirect={} reason={} t0={:08X} "
+                    "IM_LOAD VS n{} PS n{} VS hash={:016X} objects={:08X}/{:08X}",
+                    swaps_.load(), tipo, cuenta, indirecto, motivo_emparejado_, diffuse,
+                    vs_actual_ ? int32_t(vs_actual_->numero) : -1, ps, HuellaVs(), objeto_vs_, objeto_ps_);
+      }
+    }
+#endif
+#if defined(XDROID360_DA2_PORTRAITS)
+    // DA2 drops one rectangle in every frame of every screen: its state and first vertices, a few times,
+    // to see whether it is a clear BorradoProfundidadD3d doesn't take.
+    if (tipo == 8 && da2_rectangulos_ < 6) {
+      ++da2_rectangulos_;
+      const uint32_t fetch0 = Registro(0x4800), fetch1 = Registro(0x4801);
+      std::string palabras;
+      if ((fetch0 & 0x3) == 3 && (fetch0 & 0x1FFFFFFC) != 0) {
+        const uint32_t* v = memory_->TranslatePhysical<const uint32_t*>(fetch0 & 0x1FFFFFFC);
+        const uint32_t n = std::min<uint32_t>((fetch1 >> 2) & 0xFFFFFF, 21);
+        for (uint32_t i = 0; i < n; ++i) {
+          palabras += fmt::format(" {:08X}", __builtin_bswap32(v[i]));
+        }
+      }
+      REXLOG_WARN("[DA2] dropped rectangle: count {} mode {:08X} depth control {:08X} colour mask {:08X} surface {:08X} "
+                  "rt0 {:08X} depth {:08X} depth clear {:08X} VS {} words {:016X} fetch0 {:08X} {:08X} vertices{}",
+                  cuenta, Registro(0x2208), Registro(0x2200), Registro(0x2104), Registro(0x2000), Registro(0x2001),
+                  Registro(0x2002), Registro(0x231D), vs_microcodigo_.size(), HuellaVs(), fetch0, fetch1, palabras);
+    }
+#endif
     if (avisos_omitidos_ < 32) {
       ++avisos_omitidos_;
       std::string pendiente;
@@ -4989,6 +5022,9 @@ class SistemaGraficoNativo final : public rex::system::IGraphicsSystem {
   uint32_t nivel_indirecto_ = 0;
   uint64_t dibujos_omitidos_ = 0;
   uint64_t dibujos_omitidos_indirectos_ = 0;
+#if defined(XDROID360_DA2_PORTRAITS)
+  std::unordered_set<uint64_t> da2_missing_meshes_;
+#endif
   uint32_t avisos_omitidos_ = 0;
   std::unordered_map<uint64_t, uint64_t> omitidos_por_clase_;
   uint64_t registros_saltados_ = 0;
@@ -5210,6 +5246,9 @@ class SistemaGraficoNativo final : public rex::system::IGraphicsSystem {
   // end, written with the faked count outside a pair, sum of the written measurements and the
   // largest one written.
   std::array<uint64_t, 7> oclusion_contadores_{};
+#if defined(XDROID360_DA2_PORTRAITS)
+  uint32_t da2_rectangulos_ = 0;  // dropped rectangles logged
+#endif
   uint32_t oclusion_acumulada_ = 0;  // xdroid360_oclusion_acumulada
   std::array<uint64_t, 7> oclusion_contadores_previos_{};
   uint64_t oclusion_host_previo_[5] = {};  // DestinosNativos::EstadisticasOclusion at the previous report
