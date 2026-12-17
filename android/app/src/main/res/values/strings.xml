@@ -4,6 +4,10 @@
 
     <string name="launcher_empty">No game yet.\n\nTap the button below and pick your own Xbox 360 game: a disc image (.iso) or a .zip. The phone builds the game from it.</string>
     <string name="launcher_add">Add game</string>
+    <!-- "What's new", shown once per version (LauncherActivity.maybeShowReleaseNotes). Read with getText,
+         so <b>/<i> are kept; one line, as a line break in a string resource becomes a space. -->
+    <string name="release_notes_title">What\'s new in v%1$s</string>
+    <string name="release_notes_body"><b>– XDroid360 is in beta</b>\n\n<b>– Dragon Age II</b>\nThe fourth game: the European disc, on the native renderer.\n\n<b>– Game menu</b>\nThe ⋮ button next to V (or a gamepad\'s Guide): continue or exit the game.\n\n<b>– Gyroscope aim</b>\nMass Effect and State of Decay: hold LT and turn the phone. On/off and sensitivity in the game\'s settings.\n\n<b>– Mass Effect at 60 fps</b>, and the Bring Down the Sky and Pinnacle Station DLC from the Import tab\n\n<b>– Mali: lighter textures</b>\nTextures stay compressed, much less memory.\n\n<b>– Games on an SD card and home screen shortcuts</b>\n\n<i>Update each game once: its card offers it. Before that, back up your saves: Export tab.</i></string>
 
     <string name="instance_play">Play</string>
     <string name="instance_settings">Settings</string>

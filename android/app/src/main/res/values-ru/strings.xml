@@ -2,6 +2,8 @@
 <resources>
     <string name="launcher_empty">Игр пока нет.\n\nНажмите кнопку ниже и выберите свою игру для Xbox 360: образ диска (.iso) или .zip. Телефон соберёт из неё игру.</string>
     <string name="launcher_add">Добавить игру</string>
+    <string name="release_notes_title">Что нового в v%1$s</string>
+    <string name="release_notes_body"><b>– XDroid360 теперь в бете</b>\n\n<b>– Dragon Age II</b>\nЧетвёртая игра: европейский диск, на нативном рендерере.\n\n<b>– Меню игры</b>\nКнопка ⋮ рядом с V (или Guide на геймпаде): продолжить или выйти из игры.\n\n<b>– Прицел гироскопом</b>\nMass Effect и State of Decay: держите LT и поворачивайте телефон. Включение и чувствительность — в настройках игры.\n\n<b>– Mass Effect в 60 fps</b> и DLC Bring Down the Sky и Pinnacle Station из вкладки «Импорт»\n\n<b>– Mali: лёгкие текстуры</b>\nТекстуры остаются сжатыми, памяти нужно намного меньше.\n\n<b>– Игры на SD-карте и ярлыки на рабочем столе</b>\n\n<i>Обновите каждую игру один раз, карточка это предложит. Перед этим сохраните сейвы: вкладка «Экспорт».</i></string>
 
     <string name="instance_play">Играть</string>
     <string name="instance_settings">Настройки</string>

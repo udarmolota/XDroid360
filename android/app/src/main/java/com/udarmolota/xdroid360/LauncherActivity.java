@@ -139,6 +139,7 @@ public class LauncherActivity extends AppCompatActivity {
         }
         wireDrawerLinks();
         maybeDailyUpdateCheck();
+        if (savedInstanceState == null) maybeShowReleaseNotes();
 
         empty = findViewById(R.id.empty);
         findViewById(R.id.empty_add).setOnClickListener(v -> addGame());
@@ -676,6 +677,24 @@ public class LauncherActivity extends AppCompatActivity {
         dialog.show();
         TextView messageView = dialog.findViewById(android.R.id.message);
         if (messageView != null) messageView.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+    }
+
+    /**
+     * "What's new", once per installed version: after an update and after a fresh install too
+     * (a clean install is a common way to update), as in RimDroid. The text ships in strings.xml,
+     * so it needs no network.
+     */
+    private void maybeShowReleaseNotes() {
+        String current = installedVersion();
+        android.content.SharedPreferences prefs = getSharedPreferences(LINK_PREFS, MODE_PRIVATE);
+        if (current.equals(prefs.getString("release_notes_shown_for", ""))) return;
+        prefs.edit().putString("release_notes_shown_for", current).apply();
+        // getText, not getString: the text carries <b>/<i> markup.
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.release_notes_title, current))
+                .setMessage(getText(R.string.release_notes_body))
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     private String installedVersion() {
