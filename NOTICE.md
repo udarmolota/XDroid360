@@ -18,6 +18,7 @@ repository at the release's tag, with the submodule commit it names.
 |---|---|---|
 | nfsmw-android's EDRAM-free Vulkan renderer and its ahead-of-time shader tools (codepdbh), imported at `71b4c8056481fb8652eb0e7433017644e5df54f5` and changed for Dragon Age: Origins. Credit chain: nfsmw-nx (StevensND) → NFSMW-Recompiled (madelrandel-blip) → NFSMW-Recompiled-Mobile (victorgbd) → nfsmw-android (codepdbh) | `native-renderer/` (`src/`, `shaders/`, `NOTICE.md`); `dao.zip` (`lib/libdao-deps.a`). Off unless the game's `config.toml` sets `dao_gpu_renderer = "native"` | GPL-3.0 |
 | ReXGlue SDK (the renderer's host layer) | `native-renderer/` | BSD 3-Clause |
+| etcpak (Bartosz Taudul and contributors, github.com/wolfpld/etcpak): the ETC2/EAC encoder the native renderer re-encodes BC textures with on GPUs without BC | `native-renderer/third_party/etcpak/` (licence in `LICENSE.txt` there); built into each game's runtime | BSD 3-Clause |
 | XenosRecomp (hedge-dev), the base of the renderer's shader translator (a PC tool; nothing of it is linked into the game) | `native-renderer/shaders/` | MIT |
 
 ## The launcher

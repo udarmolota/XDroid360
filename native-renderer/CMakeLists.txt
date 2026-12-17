@@ -37,7 +37,16 @@ set(NATIVE_RENDERER_SOURCES
     src/nfsmw_nativo_destinos.cpp
     src/nfsmw_nativo_dibujos.cpp
     src/nfsmw_nativo_ganchos.cpp
-    src/nfsmw_espera_anillo.cpp)
+    src/nfsmw_espera_anillo.cpp
+    src/nfsmw_texturas_etc2.cpp
+    third_party/etcpak/ProcessRGB.cpp
+    third_party/etcpak/Tables.cpp
+    third_party/etcpak/Dither.cpp)
+# etcpak (BSD-3-Clause, third_party/etcpak): the ETC2/EAC block encoder for BC textures on GPUs without BC
+# (nfsmw_texturas_etc2.cpp). Always optimised: it runs while the game loads. Its own warnings are not ours.
+set_source_files_properties(src/nfsmw_texturas_etc2.cpp PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(third_party/etcpak/ProcessRGB.cpp third_party/etcpak/Tables.cpp
+    third_party/etcpak/Dither.cpp PROPERTIES COMPILE_OPTIONS "-O2;-w")
 
 add_library(native-renderer STATIC ${NATIVE_RENDERER_SOURCES})
 target_include_directories(native-renderer PRIVATE

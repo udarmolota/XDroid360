@@ -39,6 +39,7 @@
 #include "nfsmw_nativo_vertices_dedupe.h"
 #include "nfsmw_nativo_texturas_pool.h"
 #include "nfsmw_texturas_bc.h"
+#include "nfsmw_texturas_etc2.h"
 #include "nfsmw_nativo_texturas_comun.h"  // untiling, mips and vertex helpers (shared with GLES)
 #include "nfsmw_nativo_sincronizacion.h"
 #include "nfsmw_spirv_vulkan11.h"
@@ -421,6 +422,13 @@ REXCVAR_DEFINE_BOOL(nfsmw_nativo_texturas_bc_cpu, false, "NFSMW",
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 // PARCHE LOCAL (NFSMW Recompiled): see EmpaquetarA16 in nfsmw_nativo_texturas_comun.h. Also read by the OpenGL ES
 // draws.
+REXCVAR_DEFINE_BOOL(xdroid360_texturas_etc2, true, "NFSMW",
+                    "XDroid360: on GPUs without BC (Mali, PowerVR; Xclipse for BC4/5), and with "
+                    "nfsmw_nativo_texturas_bc_cpu, BC textures are re-encoded on the CPU as ETC2/EAC instead of "
+                    "decoded: BC1-3 to ETC2 RGBA8, BC4 to EAC R11, BC5 to EAC RG11. They stay compressed (1 byte a "
+                    "texel for BC1-3 and BC5, half for BC4, against 2-4 decoded), at the cost of a slower first "
+                    "upload. Volume textures are still decoded. false = decoded as before")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_BOOL(nfsmw_nativo_bc1_16_bits, true, "NFSMW",
                     "Sin BC en la GPU (Mali, PowerVR): las texturas BC1 convertidas en la CPU van a 16 bits por texel "
                     "(5:6:5, o 5:5:5:1 si usan su alfa de un bit) en vez de RGBA8: la mitad de memoria y de ancho de "
@@ -2148,6 +2156,15 @@ class DibujosVulkanImpl final : public DibujosVulkan {
           (propiedades.driverID == VkDriverId(0) && std::strstr(propiedades.deviceName, "Xclipse"));
       bc_cpu_[i] = REXCVAR_GET(nfsmw_nativo_texturas_bc_cpu) ||
           (fp.optimalTilingFeatures & requerido) != requerido || (xclipse && i >= 3);
+      if (bc_cpu_[i] && REXCVAR_GET(xdroid360_texturas_etc2)) {
+        ifn.vkGetPhysicalDeviceFormatProperties(dispositivo_->physical_device(), kFormatosEtc2[i], &fp);
+        etc2_[i] = (fp.optimalTilingFeatures & requerido) == requerido;
+        if (etc2_[i]) {
+          REXLOG_INFO("[compatibilidad] BC{}: recodificada en la CPU a {}", i + 1,
+                      i < 3 ? "ETC2 RGBA8" : i == 3 ? "EAC R11" : "EAC RG11");
+        }
+      }
+      // Without ETC2/EAC (or with xdroid360_texturas_etc2 off), and for volume textures always: decoded.
       if (bc_cpu_[i]) {
         const VkFormat host = formatos_cpu[i < 3 ? 0 : i - 2];
         ifn.vkGetPhysicalDeviceFormatProperties(dispositivo_->physical_device(), host, &fp);
@@ -2167,6 +2184,12 @@ class DibujosVulkanImpl final : public DibujosVulkan {
         VkFormatProperties fp{};
         ifn.vkGetPhysicalDeviceFormatProperties(dispositivo_->physical_device(), formatos_gamma[i], &fp);
         gamma_ok_[i] = (fp.optimalTilingFeatures & requerido) == requerido;
+      }
+      if (etc2_[0] || etc2_[1] || etc2_[2]) {
+        VkFormatProperties fp{};
+        ifn.vkGetPhysicalDeviceFormatProperties(dispositivo_->physical_device(), VK_FORMAT_ETC2_R8G8B8A8_SRGB_BLOCK,
+                                                &fp);
+        etc2_gamma_ok_ = (fp.optimalTilingFeatures & requerido) == requerido;
       }
     }
     // nfsmw_nativo_bc1_16_bits: BC1 converted on the CPU goes to A1R5G5B5 (its features are mandatory in Vulkan,
@@ -9247,8 +9270,12 @@ class DibujosVulkanImpl final : public DibujosVulkan {
     const uint32_t indice_bc = IndiceBc(tf.formato);
     const bool bc_cpu = indice_bc && bc_cpu_[indice_bc - 1];
     const auto formato_bc = static_cast<nfsmw::bc::Formato>(indice_bc);
+    // xdroid360_texturas_etc2: re-encoded instead of decoded. Not volume textures (ETC2/EAC in a 3D image is
+    // optional in Vulkan).
+    const bool bc_etc2 = bc_cpu && etc2_[indice_bc - 1] && !volumen;
     // Keep tf in the guest format for untiling, mip addresses and byte order.
-    VkFormat formato_host = !bc_cpu ? tf.formato : indice_bc == 4 ? VK_FORMAT_R8_UNORM
+    VkFormat formato_host = !bc_cpu ? tf.formato : bc_etc2 ? kFormatosEtc2[indice_bc - 1]
+        : indice_bc == 4 ? VK_FORMAT_R8_UNORM
         : indice_bc == 5 ? VK_FORMAT_R8G8_UNORM : indice_bc == 1 && bc1_16_ ? VK_FORMAT_A1R5G5B5_UNORM_PACK16
         : VK_FORMAT_R8G8B8A8_UNORM;
     /*
@@ -9286,6 +9313,8 @@ class DibujosVulkanImpl final : public DibujosVulkan {
           formato_gamma = gamma_ok_[2] ? VK_FORMAT_BC2_SRGB_BLOCK : VK_FORMAT_UNDEFINED;
         } else if (formato_host == VK_FORMAT_BC3_UNORM_BLOCK) {
           formato_gamma = gamma_ok_[3] ? VK_FORMAT_BC3_SRGB_BLOCK : VK_FORMAT_UNDEFINED;
+        } else if (formato_host == VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK) {  // BC1-3 re-encoded
+          formato_gamma = etc2_gamma_ok_ ? VK_FORMAT_ETC2_R8G8B8A8_SRGB_BLOCK : VK_FORMAT_UNDEFINED;
         } else if (formato_host == VK_FORMAT_A1R5G5B5_UNORM_PACK16) {
           // BC1 decoded on the CPU (Mali): A1R5G5B5 has no sRGB variant, so a gamma texture stays RGBA8
           // and goes sRGB (the upload below packs to 16 bits only when the image is A1R5G5B5). Without this
@@ -9971,7 +10000,16 @@ class DibujosVulkanImpl final : public DibujosVulkan {
     }
     textura.intervalo = 1;
     textura.siguiente = fotograma_ + 1;
-    if (bc_cpu) {
+    if (bc_etc2) {
+      if (!nfsmw::etc2::Transcodificar(formato_bc, datos, textura.imagen.ancho, textura.imagen.alto, capas,
+                                       textura.niveles, temporal_bc_, textura.desplazamiento_nivel)) {
+        REXLOG_ERROR("[compatibilidad] datos BC{} invalidos para ETC2: {}x{}, {} capas, {} niveles, {} bytes",
+                     indice_bc, textura.imagen.ancho, textura.imagen.alto, capas, textura.niveles, datos.size());
+        ranura = 0;
+        return;
+      }
+      datos.swap(temporal_bc_);
+    } else if (bc_cpu) {
       if (!nfsmw::bc::Convertir(formato_bc, datos, textura.imagen.ancho, textura.imagen.alto,
                                 capas, textura.niveles, temporal_bc_, textura.desplazamiento_nivel)) {
         REXLOG_ERROR("[compatibilidad] datos BC{} invalidos: {}x{}, {} capas, {} niveles, {} bytes",
@@ -13001,6 +13039,12 @@ class DibujosVulkanImpl final : public DibujosVulkan {
   const VulkanDevice* dispositivo_;
   std::array<bool, 5> bc_cpu_{};
   bool bc1_16_ = false;  // nfsmw_nativo_bc1_16_bits
+  // xdroid360_texturas_etc2: BC1-5 without BC on the GPU go to these formats instead of being decoded.
+  static constexpr VkFormat kFormatosEtc2[5] = {VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK,
+      VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK, VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK, VK_FORMAT_EAC_R11_UNORM_BLOCK,
+      VK_FORMAT_EAC_R11G11_UNORM_BLOCK};
+  std::array<bool, 5> etc2_{};
+  bool etc2_gamma_ok_ = false;  // ETC2_R8G8B8A8_SRGB can be sampled
   std::array<bool, 4> gamma_ok_{};  // xdroid360_texturas_gamma: R8G8B8A8_SRGB and BC1-BC3 sRGB can be sampled
   bool abanicos_a_listas_ = false;  // nfsmw_nativo_abanicos_a_listas
   const VulkanDevice::Functions& dfn_;
