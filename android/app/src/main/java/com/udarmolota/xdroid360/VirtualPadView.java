@@ -124,8 +124,6 @@ public class VirtualPadView extends View {
     }
     // Trigger "bits" outside the game's button bits.
     private static final int LT = 0x10000, RT = 0x20000;
-    /** The launcher's game menu (Continue / Exit game), not a game button: never sent to the game. */
-    static final int MENU = 0x40000;
     private final Button[] buttonList = {
         new Button(VirtualPad.A, "A", 0xD060C040), new Button(VirtualPad.B, "B", 0xD0E04040),
         new Button(VirtualPad.X, "X", 0xD04090F0), new Button(VirtualPad.Y, "Y", 0xD0F0C830),
@@ -133,11 +131,16 @@ public class VirtualPadView extends View {
         new Button(LT, "LT", true), new Button(RT, "RT", true),
         new Button(VirtualPad.START, "START", false), new Button(VirtualPad.BACK, "BACK", false),
         new Button(VirtualPad.LEFT_THUMB, "L", false), new Button(VirtualPad.RIGHT_THUMB, "R", false),
-        new Button(MENU, "MENU", false),
     };
     private final RectF dpadRect = new RectF();
     private float dpadCx, dpadCy, dpadSize, baseDpadSize;
     private float toggleCx, toggleCy, toggleR, baseToggleR;
+    /*
+     * The game menu's button (three dots; Continue / Exit game): V's companion, never sent to the game. It has
+     * V's size and transparency and sits next to it, on its right (on its left near the right edge), so it
+     * moves with V and shows when the pad is hidden too.
+     */
+    private float menuCx, menuCy;
     private float unit;
 
     // Per element key: size (1 = the default) and transparency (DEFAULT_TRANSPARENCY = as drawn by default).
@@ -274,7 +277,6 @@ public class VirtualPadView extends View {
         circle(VirtualPad.X, 0.8168f * w, 0.4668f * h, d / 2); circle(VirtualPad.Y, 0.8653f * w, 0.3575f * h, d / 2);
         circle(VirtualPad.BACK, 0.16f * w, 0.0741f * h, ds / 2); circle(VirtualPad.START, 0.8288f * w, 0.0612f * h, ds / 2);
         circle(VirtualPad.LEFT_THUMB, 0.05f * w, 0.9f * h, ds / 2); circle(VirtualPad.RIGHT_THUMB, 0.95f * w, 0.9f * h, ds / 2);
-        circle(MENU, 0.62f * w, 0.0741f * h, ds / 2);
         float rw = 240 * unit, rh = 120 * unit;
         rect(VirtualPad.LB, 0.0695f * w, 0.1888f * h, rw, rh); rect(VirtualPad.RB, 0.9332f * w, 0.2046f * h, rw, rh);
         rect(LT, 0.0692f * w, 0.074f * h, rw, rh); rect(RT, 0.933f * w, 0.076f * h, rw, rh);
@@ -341,6 +343,17 @@ public class VirtualPadView extends View {
         leftRadius = baseStickRadius * scaleOf(LEFT_KEY);
         rightRadius = baseStickRadius * scaleOf(RIGHT_KEY);
         toggleR = baseToggleR * scaleOf(TOGGLE_KEY);
+        placeMenu();
+    }
+
+    private void placeMenu() {
+        float off = toggleR * 2.8f;
+        menuCx = toggleCx + off + toggleR <= getWidth() ? toggleCx + off : toggleCx - off;
+        menuCy = toggleCy;
+    }
+
+    private boolean onMenu(float x, float y) {
+        return Math.hypot(x - menuCx, y - menuCy) <= toggleR * 1.3f;
     }
 
     private void moveButton(Button b, float cx, float cy) {
@@ -404,6 +417,12 @@ public class VirtualPadView extends View {
         canvas.drawCircle(toggleCx, toggleCy, toggleR, shown ? fill : pressedFill);
         canvas.drawCircle(toggleCx, toggleCy, toggleR, stroke);
         canvas.drawText(editing && !inLauncherEditor ? "EDIT" : "V", toggleCx, toggleCy + 15 * unit * ts, text);
+        // The game menu's button, beside V.
+        placeMenu();
+        canvas.drawCircle(menuCx, menuCy, toggleR, fill);
+        canvas.drawCircle(menuCx, menuCy, toggleR, stroke);
+        iconStroke.setStrokeWidth(7 * unit * ts);
+        drawDotsIcon(canvas, menuCx, menuCy, toggleR * 1.25f);
         if (inLauncherEditor) outline(canvas, TOGGLE_KEY);
         if (!shown) { useTransparency(DEFAULT_TRANSPARENCY); return; }
         if (editing) {
@@ -434,7 +453,6 @@ public class VirtualPadView extends View {
             }
             if (b.bit == VirtualPad.BACK) drawMenuIcon(canvas, b.cx, b.cy, b.r);
             else if (b.bit == VirtualPad.START) drawPowerIcon(canvas, b.cx, b.cy, b.r);
-            else if (b.bit == MENU) drawDotsIcon(canvas, b.cx, b.cy, b.r);
             else canvas.drawText(b.label, b.cx, b.cy + 15 * unit * s, text);
         }
         // D-pad: a cross of four arms.
@@ -552,6 +570,11 @@ public class VirtualPadView extends View {
                     toggleDownTime = event.getEventTime();
                     return true;
                 }
+                if (!inLauncherEditor && !editing && onMenu(x, y)) { // the launcher's menu, not the game's state
+                    tick();
+                    if (sendsToGame && menuListener != null) post(menuListener);
+                    return true;
+                }
                 if (!shown) return false;
                 element[id] = editing ? pickDrag(x, y, id) : pick(x, y, id);
                 if (element[id] == NONE) {
@@ -597,12 +620,6 @@ public class VirtualPadView extends View {
         for (Button b : buttonList) {
             if (b.hit(x, y)) {
                 bit[id] = b.bit;
-                if (b.bit == MENU) { // the launcher's menu, not the game's state
-                    tick();
-                    if (sendsToGame && menuListener != null) post(menuListener);
-                    invalidate();
-                    return BUTTON;
-                }
                 if (b.bit == LT) leftTrigger = 1; else if (b.bit == RT) rightTrigger = 1; else buttons |= b.bit;
                 send();
                 tick();
@@ -792,7 +809,7 @@ public class VirtualPadView extends View {
 
     private Runnable menuListener;
 
-    /** What the MENU element opens (GameActivity's game menu). */
+    /** What the three-dot button beside V opens (GameActivity's game menu). */
     void setMenuListener(Runnable listener) {
         menuListener = listener;
     }
