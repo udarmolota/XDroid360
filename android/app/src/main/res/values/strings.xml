@@ -200,6 +200,7 @@
     <string name="build_title">Add game</string>
     <string name="build_reading">Reading the game…</string>
     <string name="build_cannot">This can\'t be added</string>
+    <string name="build_which_game">Which game is on this disc?</string>
     <string name="build_details">Title %1$s\n\nGame files: %2$s (free: %3$s)\nThe build, on this phone\'s own storage: %4$s (free: %5$s)</string>
     <string name="build_storage_title">Where to put the game\'s files</string>
     <string name="build_storage_phone">Phone storage</string>

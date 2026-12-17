@@ -58,6 +58,17 @@ final class GameSource {
     boolean zipped;
     /** The most the build's scratch copy of zipped content needs at once (on the game's volume). */
     long scratchBytes;
+    /**
+     * A zipped disc image that several games' profiles could read: those profiles, for the player
+     * to choose from (choose()); empty when the game is known.
+     */
+    final List<Recipe> candidates = new ArrayList<>();
+
+    /** The game the player chose among the candidates. */
+    void choose(Recipe r) {
+        recipe = r;
+        titleId = r.titleIds().get(0);
+    }
 
     private GameSource(Uri uri, String pick) {
         this.uri = uri;
@@ -120,17 +131,17 @@ final class GameSource {
             java.util.zip.ZipEntry iso = zip.iso();
             List<java.util.zip.ZipEntry> stfs = zip.packages();
             if (iso != null && stfs.isEmpty()) {
-                // The only profile that reads disc images is the game's: its title, checked by
-                // the recipe's hash of default.xex once the image is inflated.
+                // The image's own title would take inflating most of it, so the games whose
+                // profiles read disc images are the candidates: one is taken as it is, among
+                // several the player chooses (BuildActivity). The recipe's hash of default.xex
+                // checks the choice once the image is inflated.
                 format = "xiso";
                 for (Recipe r : Toolchain.profiles(context)) {
-                    if (r.sourceFormats().contains("xiso") && !r.titleIds().isEmpty()) {
-                        recipe = r;
-                        titleId = r.titleIds().get(0);
-                        break;
-                    }
+                    if (r.sourceFormats().contains("xiso") && !r.titleIds().isEmpty()) candidates.add(r);
                 }
-                if (recipe == null) throw new Recipe.Failure("unknown_title", "no profile reads disc images");
+                if (candidates.isEmpty()) throw new Recipe.Failure("unknown_title", "no profile reads disc images");
+                choose(candidates.get(0));
+                if (candidates.size() == 1) candidates.clear();
                 zipIso = iso.getName();
                 gameBytes = iso.getSize();
                 scratchBytes = iso.getSize();

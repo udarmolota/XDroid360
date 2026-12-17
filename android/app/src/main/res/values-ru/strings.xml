@@ -195,6 +195,7 @@
     <string name="build_title">Добавить игру</string>
     <string name="build_reading">Читаю игру…</string>
     <string name="build_cannot">Эту игру не добавить</string>
+    <string name="build_which_game">Какая игра на этом диске?</string>
     <string name="build_details">Title %1$s\n\nФайлы игры: %2$s (свободно: %3$s)\nСборка, во внутренней памяти телефона: %4$s (свободно: %5$s)</string>
     <string name="build_storage_title">Куда поставить файлы игры</string>
     <string name="build_storage_phone">Память телефона</string>

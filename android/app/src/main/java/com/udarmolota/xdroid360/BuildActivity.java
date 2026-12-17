@@ -135,6 +135,10 @@ public class BuildActivity extends AppCompatActivity {
     }
 
     private void showCard(GameSource source) {
+        if (!source.candidates.isEmpty()) {
+            chooseGame(source);
+            return;
+        }
         Recipe recipe = source.recipe;
         progress.setVisibility(View.GONE);
         title.setText(recipe.title());
@@ -175,6 +179,27 @@ public class BuildActivity extends AppCompatActivity {
         step.setText(R.string.build_time);
         button(primary, R.string.build_start, v -> start(source));
         button(secondary, R.string.build_close, v -> finish());
+    }
+
+    /**
+     * A zipped disc image several games could be (GameSource.candidates): the player says which,
+     * then the card is that game's. A wrong choice stops at the default.xex check after inflating.
+     */
+    private void chooseGame(GameSource source) {
+        progress.setVisibility(View.GONE);
+        title.setText(R.string.build_which_game);
+        String[] names = new String[source.candidates.size()];
+        for (int i = 0; i < names.length; i++) names[i] = source.candidates.get(i).title();
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.build_which_game)
+                .setItems(names, (d, w) -> {
+                    source.choose(source.candidates.get(w));
+                    source.candidates.clear();
+                    EventLog.add(this, "pick: chosen " + source.recipe.version());
+                    showCard(source);
+                })
+                .setOnCancelListener(d -> finish())
+                .show();
     }
 
     private void showDetails(GameSource source, long gameNeed, long internalNeed, long internalFree) {
