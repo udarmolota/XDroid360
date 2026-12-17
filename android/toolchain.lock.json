@@ -17,9 +17,9 @@
     },
     {
       "repo": "udarmolota/DA2Recomp",
-      "tag": "profile-da2-3",
-      "asset": "xdroid360-profile-da2-3.zip",
-      "sha256": "2cadec82c8464f0bc2a16a031e598ae1b0b845c6c634bbb3d5ab55b8d612d785",
+      "tag": "profile-da2-27",
+      "asset": "xdroid360-profile-da2-27.zip",
+      "sha256": "310c21d3af13fe6a018d47369e4fe3d1d3b364e775d4d09897266ecf215025c2",
       "as": "games/da2.zip"
     }
   ]
